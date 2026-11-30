@@ -8,7 +8,7 @@
 
 - The workflow declares `permissions: contents: read`, and each checkout sets `persist-credentials: false`.
 - `check` and `build-wasm` stop after 60 minutes, and each leg of `build-desktop` stops after 120 minutes.
-- A new run of a pull request cancels the older run of that pull request. A run of a push to `main` is never cancelled or queued.
+- A new run of a pull request cancels the older run of that pull request. The concurrency group of a run of a push to `main` is its own, so no newer run cancels it, and the group never makes it wait.
 - Each use of `dtolnay/rust-toolchain` pins the commit `df2a88e9fe4098bad09cb42c3dec7187f15861fc` of `master`, with `# master` in the comment and the input `toolchain: stable`.
 - The new job `CI gate` runs after `check`, `build-desktop` and `build-wasm`, also when one of them fails, and succeeds only when each one succeeds.
 - The answer `required_checks` of `.copier-answers.yml` is `CI gate`, so `github/repository.yaml` lists it as a required check.
@@ -26,6 +26,7 @@
 - `GET /repos/dtolnay/rust-toolchain/compare/master...39008827e6b4319a349e9a42dfc90579dd25f1ca` returns `ahead_by: 1`: the old pin is the head of the branch `stable`. The README of the action says that a commit outside the history of `master` is garbage-collected.
 - The old pin and `df2a88e9fe4098bad09cb42c3dec7187f15861fc` differ only in the input `toolchain` of `action.yml`: `stable` sets the default `stable`, and `master` requires a value. So `toolchain: stable` selects the same toolchain.
 - Renovate reads a one-word comment after a commit pin as the ref, and looks up the digest of that ref (`parse.ts` and `extract.ts` of its `github-actions` manager). So the comment `# master` keeps later updates on `master`.
+- Renovate also reads the input `toolchain: stable` as the dependency `rust` (`known-actions/rust-version.ts`). A lookup dry run of Renovate 44.239.1 on this change, with `rangeStrategy: bump` as in the preset that `.github/renovate.json` extends, proposes no update of it.
 - The commit `b5b5b37504aa4183270bd3d855c52a67f212be35` is the tag `v1.3.0` of `re-actors/alls-green`. Its `job_outcome.py` accepts only `success` for a job that no allow-list names.
 - In the 59 runs of `ci.yml` up to 2026-11-30, the longest successful jobs took 5.6 minutes (`check`), 13.4 minutes (`build-wasm`) and 83.9 minutes (macOS leg of `build-desktop`, run 45740494651). 17 of 43 successful macOS legs took more than 39 minutes.
 - On 2026-11-30 the ruleset `main` on GitHub requires only `PR title / Semantic PR title`.

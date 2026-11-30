@@ -12,4 +12,4 @@
 
 - **A limit of 60 minutes on the desktop matrix.** It stops the macOS leg of run 45740494651, which passed. `Swatinem/rust-cache` saves its cache only after a job that succeeds (`post-if` of its `action.yml`), so the next run does not start with a better cache.
 - **Require the check of each job.** A skipped matrix job reports one check with the name `Desktop Matrix (${{ matrix.os }})` (run 45730559070), and a change of the matrix changes the names.
-- **A shell step that reads each `needs.<job>.result`.** It needs a list of jobs in two places. `re-actors/alls-green` reads the whole `needs` context.
+- **A shell step that reads the results of the `needs` context.** It also needs only one list of jobs, but it is code of this repository for a decision that `re-actors/alls-green` already makes (rule 3 of `AGENTS.md`).
