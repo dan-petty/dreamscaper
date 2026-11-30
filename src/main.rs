@@ -145,3 +145,5 @@ fn headless_tick_system(
         }
     }
 }
+
+fn    scratch_gate_proof( ) {}
