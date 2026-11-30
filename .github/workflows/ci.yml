@@ -108,12 +108,21 @@ jobs:
       - name: Build Wasm Release
         run: cargo build --release --target wasm32-unknown-unknown --features wasm
 
+  # actionlint, shellcheck and zizmor check the workflows and the shell scripts, at the tool versions
+  # of the pinned release of dan-petty/github-workflows. Its check has the name "Workflows / Lint".
+  # Renovate updates the pin and the tag in its comment.
+  workflows:
+    name: Workflows
+    uses: dan-petty/github-workflows/.github/workflows/lint.yml@7af43311163a85115014ed2cefa152470f5b1cce # v0.4.0
+    permissions:
+      contents: read # Check out the repository.
+
   # The one check that reports the result of each job above, also when a job fails or does not run.
   # The answer required_checks of .copier-answers.yml names it.
   ci-gate:
     name: CI gate
     if: always()
-    needs: [check, build-desktop, build-wasm]
+    needs: [check, build-desktop, build-wasm, workflows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
