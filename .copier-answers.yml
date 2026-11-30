@@ -5,6 +5,6 @@ code_coverage: false
 code_owner: '@dan-petty'
 extra_labels: {}
 release_flow: false
-required_checks: ''
+required_checks: CI gate
 scope_descriptions: {}
 scopes: ''
