@@ -113,7 +113,7 @@ jobs:
   # Renovate updates the pin and the tag in its comment.
   workflows:
     name: Workflows
-    uses: dan-petty/github-workflows/.github/workflows/lint.yml@9a3f8d1242dd357ae81cba562a073844dafae5f4 # v0.8.8
+    uses: dan-petty/github-workflows/.github/workflows/lint.yml@a60436d6e051279d6cbc99f190a3f0d6a9659368 # v0.8.10
     permissions:
       contents: read # Check out the repository.
 
