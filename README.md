@@ -123,7 +123,7 @@ The codebase strictly decouples reusable engine primitives (`dreamscaper::engine
 | Feature | Default | Description |
 |---|---|---|
 | `dev` | No | Enables Bevy's `dynamic_linking` for sub-second local compile times |
-| `wasm` | No | Activates `wasm-bindgen`, `web-sys`, `js-sys`, and WebGL2 for browser deployments |
+| `wasm` | No | Enables the `webgl2` feature for browser deployments |
 | `webgl2` | No | Enables WebGL2 rendering fallback for older browsers |
 | `android` | No | Enables `bevy/android_shared_stdcxx` for Android NDK builds |
 | `ios` | No | Target configuration for iOS compilation |
