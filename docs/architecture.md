@@ -35,7 +35,7 @@ Designed to be decoupled and reusable across different isometric game titles.
 - **Resources (`engine::resources`)**:
   - Time-of-day diurnal cycle clock (`GameTimeOfDay`).
   - Environmental state manager (moisture, temperature, season).
-  - Asset loaders and custom asset definitions (`TileMapAsset`).
+  - Terrain generation parameters (`TerrainConfig`), read from `assets/data/terrain_config.json` at compile time.
 - **ECS Infrastructure (`engine::ecs`)**:
   - Base components: `GridPosition`, `IsometricCoordinates`, `Unit`, `DynamicTile`, `Selectable`.
 

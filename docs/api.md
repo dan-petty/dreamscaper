@@ -40,5 +40,4 @@ fn main() {
 - **Resources**:
   - `GameTimeOfDay`: Manages diurnal clock, day length, and normalized solar cycle time ($0.0 \le t \le 1.0$).
   - `EnvironmentSettings`: Global ambient light, season, and atmospheric conditions.
-- **Assets**:
-  - `TileMapAsset`: Serialized map file representing grid tiles, biomes, and elevations.
+  - `TerrainConfig`: Terrain generation parameters, parsed from `assets/data/terrain_config.json` at compile time.

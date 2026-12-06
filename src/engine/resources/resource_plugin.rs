@@ -1,7 +1,6 @@
-//! Environmental resources, diurnal cycle clock, and asset registrations.
+//! Environmental resources, diurnal cycle clock, and the embedded terrain config.
 
 use bevy::prelude::*;
-use bevy::reflect::TypePath;
 use serde::{Deserialize, Serialize};
 
 /// Diurnal cycle clock managing day/night progression.
@@ -55,16 +54,6 @@ impl Default for EnvironmentSettings {
     }
 }
 
-/// Custom asset definition representing loaded map data.
-#[derive(Asset, TypePath, Debug, Clone, Serialize, Deserialize)]
-pub struct TileMapAsset {
-    pub name: String,
-    pub width: u32,
-    pub height: u32,
-    pub tile_size: [f32; 2],
-    pub default_biome: String,
-}
-
 use crate::engine::ecs::components::TileType;
 
 /// Visual and ecological theme dictating landscape look and feel.
@@ -78,7 +67,11 @@ pub enum TerrainTheme {
 }
 
 /// Comprehensive configurable parameters directing procedural scene generation.
+///
+/// Every value lives in `assets/data/terrain_config.json`, which is embedded at compile time,
+/// so an edit to that file needs a rebuild.
 #[derive(Resource, Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct TerrainConfig {
     pub width: u32,
     pub height: u32,
@@ -90,28 +83,24 @@ pub struct TerrainConfig {
     pub sand_threshold: f32,
     pub meadow_threshold: f32,
     pub forest_threshold: f32,
-    pub mountain_threshold: f32,
     pub feature_density: f32,
     pub theme: TerrainTheme,
 }
 
+/// Terrain parameters embedded at compile time, so the wasm target needs no filesystem.
+const TERRAIN_CONFIG_JSON: &str = include_str!("../../../assets/data/terrain_config.json");
+
+impl TerrainConfig {
+    /// Parses the embedded `assets/data/terrain_config.json`.
+    fn from_embedded_json() -> Self {
+        serde_json::from_str(TERRAIN_CONFIG_JSON)
+            .expect("assets/data/terrain_config.json must parse into TerrainConfig")
+    }
+}
+
 impl Default for TerrainConfig {
     fn default() -> Self {
-        Self {
-            width: 32,
-            height: 32,
-            wave_expansion_speed: 3.0,
-            elevation_scale: 3.0,
-            frequency: 0.12,
-            roughness: 0.5,
-            water_threshold: 0.20,
-            sand_threshold: 0.28,
-            meadow_threshold: 0.65,
-            forest_threshold: 0.85,
-            mountain_threshold: 0.93,
-            feature_density: 0.40,
-            theme: TerrainTheme::Verdant,
-        }
+        Self::from_embedded_json()
     }
 }
 
@@ -145,7 +134,7 @@ pub fn evaluate_terrain_sample(x: f32, y: f32, config: &TerrainConfig) -> (i32, 
     (elevation, tile_type, clamped_val)
 }
 
-/// Resource plugin registering environment clocks, terrain configs, and custom assets.
+/// Resource plugin registering environment clocks and the terrain config.
 pub struct ResourcePlugin;
 
 impl Plugin for ResourcePlugin {
@@ -153,7 +142,6 @@ impl Plugin for ResourcePlugin {
         app.init_resource::<GameTimeOfDay>()
             .init_resource::<EnvironmentSettings>()
             .init_resource::<TerrainConfig>()
-            .init_asset::<TileMapAsset>()
             .add_systems(Update, advance_time_of_day);
     }
 }

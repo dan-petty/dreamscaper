@@ -204,10 +204,32 @@ fn test_grid_position_creation() {
 }
 
 #[test]
+fn terrain_config_default_parses_embedded_json() {
+    let shipped: TerrainConfig =
+        serde_json::from_str(include_str!("../assets/data/terrain_config.json"))
+            .expect("assets/data/terrain_config.json must parse into TerrainConfig");
+
+    assert_eq!(TerrainConfig::default(), shipped);
+}
+
+#[test]
+fn terrain_config_rejects_unknown_key() {
+    let mut json: serde_json::Value =
+        serde_json::from_str(include_str!("../assets/data/terrain_config.json"))
+            .expect("assets/data/terrain_config.json must be valid JSON");
+    json["obsolete_key"] = serde_json::Value::from(1.0);
+
+    assert!(
+        serde_json::from_value::<TerrainConfig>(json).is_err(),
+        "a key that TerrainConfig does not declare must fail the parse"
+    );
+}
+
+#[test]
 fn test_terrain_config_defaults_and_evaluation() {
     let config = TerrainConfig::default();
-    assert_eq!(config.width, 32);
-    assert_eq!(config.height, 32);
+    assert!(config.width > 0);
+    assert!(config.height > 0);
     assert!(config.wave_expansion_speed > 0.0);
 
     let (elevation, tile_type, raw_val) = evaluate_terrain_sample(16.0, 16.0, &config);
