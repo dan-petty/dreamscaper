@@ -1,8 +1,11 @@
 //! Unit tests for engine math, coordinates, resources, and terrain genesis.
 
+use std::time::Duration;
+
 use bevy::prelude::*;
+use bevy::time::TimeUpdateStrategy;
 use dreamscaper::engine::ecs::components::{
-    FeatureType, GridPosition, TerrainDevelopmentState, TileType,
+    DynamicTile, FeatureType, GridPosition, TerrainDevelopmentState, TileType,
 };
 use dreamscaper::engine::renderer::{
     grid_to_isometric, isometric_to_grid, DEFAULT_TILE_HEIGHT, DEFAULT_TILE_WIDTH,
@@ -10,7 +13,7 @@ use dreamscaper::engine::renderer::{
 use dreamscaper::engine::resources::{
     evaluate_terrain_sample, GameTimeOfDay, TerrainConfig, TerrainTheme,
 };
-use dreamscaper::game::map::{select_landscape_feature, tile_hash};
+use dreamscaper::game::map::{select_landscape_feature, tile_hash, update_tile_conditions};
 
 #[test]
 fn test_isometric_projection_roundtrip() {
@@ -57,16 +60,139 @@ fn test_diurnal_cycle_day_night_transition() {
         normalized_time: 0.0,
     };
 
-    // 0.0 = dawn/night
+    // 0.0 = dawn, not yet day
     assert!(!clock.is_daytime());
 
-    // 0.35 = noon / daytime
+    // 0.35 = afternoon / daytime
     clock.normalized_time = 0.35;
     assert!(clock.is_daytime());
 
-    // 0.85 = midnight / night
+    // 0.85 = between midnight and dawn / night
     clock.normalized_time = 0.85;
     assert!(!clock.is_daytime());
+}
+
+#[test]
+fn test_is_daytime_follows_sun_elevation() {
+    let mut clock = GameTimeOfDay {
+        current_time: 0.0,
+        day_length_seconds: 100.0,
+        normalized_time: 0.0,
+    };
+
+    // 0.0 dawn, 0.1 early day, 0.25 noon, 0.45 late afternoon, 0.5 dusk, 0.55 after dusk,
+    // 0.75 midnight.
+    let cases = [
+        (0.0, false),
+        (0.1, true),
+        (0.25, true),
+        (0.45, true),
+        (0.5, false),
+        (0.55, false),
+        (0.75, false),
+    ];
+
+    for (normalized_time, expected) in cases {
+        clock.normalized_time = normalized_time;
+        assert_eq!(
+            clock.is_daytime(),
+            expected,
+            "normalized time {normalized_time} should be day = {expected}, sun elevation {}",
+            clock.sun_elevation()
+        );
+    }
+}
+
+/// Builds an app that drifts one tile with the given frame delta, and returns its entity.
+fn tile_drift_app(delta: Duration, clock: GameTimeOfDay, tile: DynamicTile) -> (App, Entity) {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins)
+        .insert_resource(TimeUpdateStrategy::ManualDuration(delta))
+        .insert_resource(clock)
+        .add_systems(Update, update_tile_conditions);
+    let entity = app.world_mut().spawn(tile).id();
+    (app, entity)
+}
+
+/// Runs `updates` frames of the given delta after one zero-delta warm-up frame.
+fn run_drift(app: &mut App, updates: u32) {
+    // The first update of bevy_time has a zero delta, so it drifts nothing.
+    app.update();
+    for _ in 0..updates {
+        app.update();
+    }
+}
+
+fn tile_of(app: &App, entity: Entity) -> DynamicTile {
+    app.world()
+        .get::<DynamicTile>(entity)
+        .expect("the drifted tile")
+        .clone()
+}
+
+#[test]
+fn test_tile_conditions_ignore_frame_rate() {
+    let clock = GameTimeOfDay {
+        current_time: 30.0,
+        day_length_seconds: 120.0,
+        normalized_time: 0.25,
+    };
+    let tile = DynamicTile {
+        moisture: 0.5,
+        temperature: 20.0,
+        ..default()
+    };
+
+    // 30 updates of 1/30 s and 120 updates of 1/120 s both cover 1 s.
+    let (mut fast, fast_entity) = tile_drift_app(
+        Duration::from_secs_f32(1.0 / 30.0),
+        clock.clone(),
+        tile.clone(),
+    );
+    run_drift(&mut fast, 30);
+    let fast_tile = tile_of(&fast, fast_entity);
+
+    let (mut slow, slow_entity) = tile_drift_app(
+        Duration::from_secs_f32(1.0 / 120.0),
+        clock.clone(),
+        tile.clone(),
+    );
+    run_drift(&mut slow, 120);
+    let slow_tile = tile_of(&slow, slow_entity);
+
+    for (label, drifted) in [("30 Hz", fast_tile), ("120 Hz", slow_tile)] {
+        assert!(
+            (drifted.moisture - 0.44).abs() < 1e-3,
+            "{label} run should end at moisture 0.44, got {}",
+            drifted.moisture
+        );
+        assert!(
+            (drifted.temperature - 20.6).abs() < 1e-3,
+            "{label} run should end at temperature 20.6, got {}",
+            drifted.temperature
+        );
+    }
+}
+
+#[test]
+fn test_tile_conditions_keep_clamps() {
+    let clock = GameTimeOfDay {
+        current_time: 90.0,
+        day_length_seconds: 120.0,
+        normalized_time: 0.75,
+    };
+    let tile = DynamicTile {
+        moisture: 0.999,
+        temperature: 5.0,
+        ..default()
+    };
+
+    let (mut app, entity) = tile_drift_app(Duration::from_secs_f32(1.0 / 30.0), clock, tile);
+    run_drift(&mut app, 30);
+    let drifted = tile_of(&app, entity);
+
+    assert_eq!(drifted.moisture, 1.0, "moisture clamps at 1.0");
+    assert_eq!(drifted.temperature, 5.0, "temperature clamps at 5.0");
 }
 
 #[test]
