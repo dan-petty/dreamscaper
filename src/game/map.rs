@@ -202,18 +202,25 @@ fn progressive_terrain_genesis_system(
 }
 
 /// Updates tile moisture and surface reactivity based on diurnal clock.
-fn update_tile_conditions(time_of_day: Res<GameTimeOfDay>, mut query: Query<&mut DynamicTile>) {
+pub fn update_tile_conditions(
+    time: Res<Time>,
+    time_of_day: Res<GameTimeOfDay>,
+    mut query: Query<&mut DynamicTile>,
+) {
     let is_night = !time_of_day.is_daytime();
+    // Per-second rates, so the drift does not depend on the frame rate.
+    let moisture_step = 0.06 * time.delta_secs();
+    let temperature_step = 0.6 * time.delta_secs();
 
     for mut tile in query.iter_mut() {
         if is_night {
             // Condensation accumulates moisture at night
-            tile.moisture = (tile.moisture + 0.001).min(1.0);
-            tile.temperature = (tile.temperature - 0.01).max(5.0);
+            tile.moisture = (tile.moisture + moisture_step).min(1.0);
+            tile.temperature = (tile.temperature - temperature_step).max(5.0);
         } else {
             // Daytime evaporates excess surface moisture
-            tile.moisture = (tile.moisture - 0.001).max(0.1);
-            tile.temperature = (tile.temperature + 0.01).min(35.0);
+            tile.moisture = (tile.moisture - moisture_step).max(0.1);
+            tile.temperature = (tile.temperature + temperature_step).min(35.0);
         }
     }
 }

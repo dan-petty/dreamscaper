@@ -18,7 +18,7 @@ pub struct GameTimeOfDay {
 impl Default for GameTimeOfDay {
     fn default() -> Self {
         Self {
-            current_time: 30.0, // Start around morning
+            current_time: 30.0, // Start at noon
             day_length_seconds: 120.0,
             normalized_time: 0.25,
         }
@@ -26,8 +26,14 @@ impl Default for GameTimeOfDay {
 }
 
 impl GameTimeOfDay {
+    /// Height of the sun in [-1.0, 1.0]: 0.0 at dawn, 1.0 at noon, 0.0 at dusk, -1.0 at midnight.
+    pub fn sun_elevation(&self) -> f32 {
+        (self.normalized_time * std::f32::consts::TAU).sin()
+    }
+
+    /// True exactly while the sun is above the horizon, that is from 0.0 to 0.5.
     pub fn is_daytime(&self) -> bool {
-        self.normalized_time >= 0.2 && self.normalized_time <= 0.7
+        self.sun_elevation() > 0.0
     }
 }
 
@@ -162,8 +168,33 @@ fn advance_time_of_day(
     clock.normalized_time = clock.current_time / clock.day_length_seconds;
 
     // Modulate ambient lighting based on solar curve
-    let sun_factor = (clock.normalized_time * std::f32::consts::TAU)
-        .sin()
-        .max(0.1);
+    let sun_factor = clock.sun_elevation().max(0.1);
     env.ambient_light = Vec3::splat(0.2 + (sun_factor * 0.8));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_night_ambient_light_holds_the_sun_floor() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .insert_resource(GameTimeOfDay {
+                current_time: 90.0,
+                day_length_seconds: 120.0,
+                normalized_time: 0.75,
+            })
+            .insert_resource(EnvironmentSettings::default())
+            .add_systems(Update, advance_time_of_day);
+
+        // The first update of bevy_time has a zero delta, so the clock stays at midnight.
+        app.update();
+
+        let ambient = app.world().resource::<EnvironmentSettings>().ambient_light;
+        assert!(
+            (ambient - Vec3::splat(0.28)).length() < 1e-6,
+            "the night floor 0.1 of the sun curve gives 0.28, got {ambient:?}"
+        );
+    }
 }
