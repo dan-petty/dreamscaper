@@ -18,7 +18,7 @@ See `proposal.md` - Why. `src/main.rs` is a binary crate: `LaunchConfig` and `pa
 
 ## Rejected alternatives
 
-- **Fix the hand-written loop in place.** It needs one branch, one message and one test per error case, and it already loses three cases: `src/main.rs:46-51` ignores a parse error, `src/main.rs:52` drops an unknown flag, and the `i + 1 < args.len()` guard of the same line drops a trailing `--ticks`.
+- **Fix the hand-written loop in place.** It needs one branch, one message and one test per error case, and it already loses three cases: `src/main.rs:46-51` ignores a parse error, `src/main.rs:52` drops an unknown flag, and the `i + 1 < args.len()` guard of `src/main.rs:46` drops a trailing `--ticks`.
 - **Keep `-h` for headless mode with `clap`'s `disable_help_flag`.** It keeps the non-standard behavior that the item removes, and nothing depends on it: `git grep -n -E '\-h\b' -- scripts .github docs README.md` prints no line.
 - **Set `DISPLAY` in a unit test instead of extracting `resolve_headless`.** `std::env::set_var` changes the whole process, and `cargo test` runs the tests of one binary in parallel threads, so a test that sets the variable races the others.
 - **Move the parser into `src/lib.rs` so `tests/` can call it.** It publishes an argument parser that only the binary uses as library API, and the unit tests in `src/main.rs` reach the same code with no public surface.

@@ -12,7 +12,7 @@ Kind: manifest. Reads: `Cargo.toml`, `Cargo.lock`. Changes: `Cargo.toml`, `Cargo
 Kind: behavior. Reads: `src/main.rs`, `scripts/run.sh`. Changes: `src/main.rs`.
 
 - [ ] 2.1 Add the unit tests of the parser to `src/main.rs` in a `#[cfg(test)] mod tests`: `Cli::try_parse_from` for `["dreamscaper", "--bogus"]`, `["dreamscaper", "--ticks", "abc"]` and `["dreamscaper", "--headless", "--ticks"]` each returning an error that names the argument; `["dreamscaper", "--headless", "--ticks", "120"]` parsing to headless with the tick limit 120; `["dreamscaper"]` parsing to no headless mode and no tick limit; `Cli::command().render_help()` containing `--headless` and `--ticks`; `-h` and `--help` each returning the help text with exit status 0 and the same text; and `Cli::command().debug_assert()`
-  - Verification: `$ cargo test --bin dreamscaper 2>&1 | tail -5` shows the compile error that names `clap` and `Cli`, because the struct and its import land in 2.2
+  - Verification: `$ cargo test --bin dreamscaper 2>&1 | tail -5` shows the compile error that names the undeclared type `Cli`, because the struct lands in 2.2
 - [ ] 2.2 Replace the `while` loop of `parse_launch_config` (`src/main.rs:35-64`) with the `#[derive(Parser)]` struct `Cli`, whose `#[arg(long)] headless: bool` and `#[arg(long, value_name = "N")] ticks: Option<u64>` fields carry a doc comment as their help line, call `Cli::parse()` from `main`, and delete `parse_launch_config` and `LaunchConfig` so that `main` computes `headless` as `cli.headless || !has_display_server()` and uses `cli.ticks` as the tick limit
   - Verification: `$ cargo test --bin dreamscaper` passes, and `$ cargo clippy --all-targets --all-features -- -D warnings` reports no warning
 
