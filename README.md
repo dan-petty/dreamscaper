@@ -52,7 +52,7 @@ The codebase strictly decouples reusable engine primitives (`dreamscaper::engine
 |---|---|---|
 | **Renderer** | `src/engine/renderer/` | 2:1 isometric camera projection, depth sorting, and screen-to-grid raycasts |
 | **Compute AI** | `src/engine/ai/` | WebGPU compute shader dispatching, `GpuAgent` buffer binding, and CPU fallback steering |
-| **Resources** | `src/engine/resources/` | Diurnal cycle clock (`GameTimeOfDay`), environment settings, and `TileMapAsset` loaders |
+| **Resources** | `src/engine/resources/` | Diurnal cycle clock (`GameTimeOfDay`), environment settings, and the embedded `terrain_config.json` parameters |
 | **Core ECS** | `src/engine/ecs/` | Spatial coordinates (`GridPosition`, `IsometricCoordinates`), `Unit`, and `DynamicTile` components |
 | **Game Map** | `src/game/map.rs` | Procedural isometric terrain generation and tile moisture/temperature update systems |
 | **Game Units** | `src/game/unit.rs` | Spawning, unit attributes (Worker, Scout), and player order dispatch |
@@ -66,7 +66,7 @@ The codebase strictly decouples reusable engine primitives (`dreamscaper::engine
 .
 ├── assets/
 │   ├── data/
-│   │   └── map_default.json         # Default 32x32 isometric map definition
+│   │   └── terrain_config.json      # Terrain generation parameters, embedded at compile time
 │   └── shaders/
 │       ├── ai_compute.wgsl          # WebGPU compute shader for autonomous AI steering
 │       └── tile_dynamic.wgsl        # Dynamic tile shader reacting to diurnal curves

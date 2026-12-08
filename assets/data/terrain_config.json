@@ -9,7 +9,6 @@
   "sand_threshold": 0.28,
   "meadow_threshold": 0.65,
   "forest_threshold": 0.85,
-  "mountain_threshold": 0.93,
   "feature_density": 0.40,
   "theme": "Verdant"
 }
