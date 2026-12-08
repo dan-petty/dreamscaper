@@ -6,7 +6,7 @@ See `proposal.md` - Why. `src/main.rs` is a binary crate: `LaunchConfig` and `pa
 
 ## Decisions
 
-- **Parse with `clap` 4.6 and the `derive` feature.** `Cli` holds `#[arg(long)] headless: bool` and `#[arg(long, value_name = "N")] ticks: Option<u64>`, and a doc comment on each field is its help line. `Cli::parse()` prints the help for `-h`/`--help` and exits 0, and prints a usage error on stderr and exits 2 for an unknown flag, an unparsable value or a missing value, so the change writes no error path of its own.
+- **Parse with `clap` 4.6 and the `derive` feature.** `Cli` holds `#[arg(long)] headless: bool` and `#[arg(long, value_name = "N")] ticks: Option<u64>`, and a single-line doc comment on each field (with no `long_help` or `long_about`) is its help line so `-h` and `--help` print identical text. `Cli::parse()` prints the help for `-h`/`--help` and exits 0, and prints a usage error on stderr and exits 2 for an unknown flag, an unparsable value or a missing value, so the change writes no error path of its own.
 - **Delete `LaunchConfig` and `parse_launch_config`.** The struct only mirrored the two fields, and `main` reads `cli.ticks` and `resolve_headless(cli.headless, has_display_server())` once, so a second type adds a copy of each value with no reader.
 - **Keep the display fallback in the pure function `resolve_headless(cli_headless: bool, has_display: bool) -> bool`.** `main` passes `has_display_server()`, and a unit test passes both booleans, so the test needs no environment change.
 - **Put the parser tests in `src/main.rs` under `#[cfg(test)] mod tests`.** A binary crate's items are not visible to a file under `tests/`, and moving the parser into `src/lib.rs` would publish a private concern as library API.
