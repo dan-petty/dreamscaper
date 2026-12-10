@@ -1,8 +1,8 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Renovate opens the dependency update pull requests of dreamscaper using the shared preset github>dan-petty/infra//renovate/base, with labels and commit prefixes matching .github/labels.yml.",
+  "description": "Renovate opens the dependency update pull requests of dreamscaper using the shared preset github>dan-petty/github-workflows//renovate/base, with labels and commit prefixes matching .github/labels.yml.",
   "extends": [
-    "github>dan-petty/infra//renovate/base"
+    "github>dan-petty/github-workflows//renovate/base"
   ],
   "labels": ["type/chore"],
   "commitMessagePrefix": "chore:",
