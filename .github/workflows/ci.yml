@@ -69,6 +69,8 @@ jobs:
           components: clippy, rustfmt
       - name: Rust Cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: check-test
       - name: Format Check
         run: cargo fmt --all -- --check
       - name: Clippy Lint
@@ -150,7 +152,7 @@ jobs:
       - name: Rust Cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          key: ${{ matrix.target }}
+          key: ${{ matrix.target }}-v2
       - name: Run Tests
         if: runner.os != 'Linux'
         run: cargo test --target ${{ matrix.target }} --verbose
