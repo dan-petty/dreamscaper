@@ -14,7 +14,7 @@
   //   "--net=host",
   //   "-v", "/tmp/.X11-unix:/tmp/.X11-unix:rw",
   //   "-v", "/mnt/wslg:/mnt/wslg:rw",
-  //   "--device", "/dev/dri:/dev/dri"
+  //   "--device", "/dev/dri:/dev/dri" // gitleaks:allow
   // ],
   // "containerEnv": {
   //   "DISPLAY": "${localEnv:DISPLAY}",
