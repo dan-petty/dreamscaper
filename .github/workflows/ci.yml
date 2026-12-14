@@ -5,12 +5,15 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    # Weekly cross-OS and release verification (Monday 06:00 UTC).
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
-# A new run of a pull request cancels the older run of that pull request. Each run of a push to main
-# has its own group, so no newer run cancels it, and the group never makes it wait.
+# A new run of a pull request cancels the older run of that pull request. Each non-PR run has its
+# own group, so no newer run cancels it, and the group never makes it wait.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -19,10 +22,36 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Shared path filter of dan-petty/github-workflows: skips Rust jobs when a change touches no Rust,
+  # asset, or CI workflow files. Schedule and workflow_dispatch runs evaluate every filter as true.
+  changes:
+    name: Changes
+    uses: dan-petty/github-workflows/.github/workflows/changes.yml@2aeffdb396d59eb4650747b9769a37ef52647987 # v0.18.2
+    permissions:
+      contents: read # Check out the repository on push events.
+      pull-requests: read # List pull request files through the API.
+    with:
+      filters: |
+        rust:
+          - "Cargo.toml"
+          - "Cargo.lock"
+          - "rust-toolchain.toml"
+          - ".cargo/**"
+          - "src/**"
+          - "tests/**"
+          - "assets/**"
+          - ".github/workflows/ci.yml"
+
+  # Fast PR and main verification on Linux using Cargo's tuned dev profile (no fat LTO).
   check:
-    name: Code Quality & Lint
+    name: Code Quality, Lint & Tests (ubuntu-latest)
+    needs: changes
+    if: >-
+      !cancelled() && fromJSON(needs.changes.outputs.changes).rust
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 25
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -44,10 +73,49 @@ jobs:
         run: cargo fmt --all -- --check
       - name: Clippy Lint
         run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: Run Tests
+        run: |
+          cargo test --all-targets --verbose
+          cargo test --doc
 
+  # WebAssembly check runs in parallel on Rust PRs; full fat-LTO release runs off the PR path.
+  build-wasm:
+    name: WebAssembly Build (wasm32)
+    needs: changes
+    if: >-
+      !cancelled() && fromJSON(needs.changes.outputs.changes).rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: wasm32
+      - name: Check Wasm Compilation
+        run: cargo check --target wasm32-unknown-unknown --features wasm
+      - name: Build Wasm Release
+        if: github.event_name != 'pull_request'
+        run: cargo build --release --target wasm32-unknown-unknown --features wasm
+
+  # Cross-platform desktop tests (dev profile) and release builds run on main pushes, weekly
+  # schedule, and manual dispatch rather than blocking pull requests.
   build-desktop:
     name: Desktop Matrix (${{ matrix.os }})
-    needs: check
+    needs: changes
+    if: >-
+      !cancelled()
+      && github.event_name != 'pull_request'
+      && fromJSON(needs.changes.outputs.changes).rust
     strategy:
       # Each leg reports its own result: a failing leg does not cancel the others (#2).
       fail-fast: false
@@ -60,8 +128,9 @@ jobs:
           - os: macos-latest
             target: aarch64-apple-darwin
     runs-on: ${{ matrix.os }}
-    # Higher than the other jobs: a macOS leg that passed took 84 minutes (#43).
-    timeout-minutes: 120
+    timeout-minutes: 60
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -82,33 +151,11 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ matrix.target }}
-      - name: Build
-        run: cargo build --release --target ${{ matrix.target }}
       - name: Run Tests
-        run: cargo test --release --target ${{ matrix.target }} --verbose
-
-  build-wasm:
-    name: WebAssembly Build (wasm32)
-    needs: check
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - name: Install Rust Toolchain
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
-        with:
-          toolchain: stable
-          targets: wasm32-unknown-unknown
-      - name: Rust Cache
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          key: wasm32
-      - name: Check Wasm Compilation
-        run: cargo check --target wasm32-unknown-unknown --features wasm
-      - name: Build Wasm Release
-        run: cargo build --release --target wasm32-unknown-unknown --features wasm
+        if: runner.os != 'Linux'
+        run: cargo test --target ${{ matrix.target }} --verbose
+      - name: Build Release
+        run: cargo build --release --target ${{ matrix.target }}
 
   # actionlint, shellcheck and zizmor check the workflows and the shell scripts, at the tool versions
   # of the pinned release of dan-petty/github-workflows. Its check has the name "Workflows / Lint".
@@ -119,16 +166,17 @@ jobs:
     permissions:
       contents: read # Check out the repository.
 
-  # The one check that reports the result of each job above, also when a job fails or does not run.
+  # The one check that reports the result of each job above, also when a job fails or skips.
   # The answer required_checks of .copier-answers.yml names it.
   ci-gate:
     name: CI gate
     if: always()
-    needs: [check, build-desktop, build-wasm, workflows]
+    needs: [changes, check, build-desktop, build-wasm, workflows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
+          allowed-skips: check, build-desktop, build-wasm
           jobs: ${{ toJSON(needs) }}
