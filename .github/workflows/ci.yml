@@ -26,7 +26,7 @@ jobs:
   # asset, or CI workflow files. Schedule and workflow_dispatch runs evaluate every filter as true.
   changes:
     name: Changes
-    uses: dan-petty/github-workflows/.github/workflows/changes.yml@2aeffdb396d59eb4650747b9769a37ef52647987 # v0.18.2
+    uses: dan-petty/github-workflows/.github/workflows/changes.yml@0dd1ed1a228546c8aaac4d4c51cbfe85502f911e # v0.20.4
     permissions:
       contents: read # Check out the repository on push events.
       pull-requests: read # List pull request files through the API.
@@ -164,7 +164,7 @@ jobs:
   # Renovate updates the pin and the tag in its comment.
   workflows:
     name: Workflows
-    uses: dan-petty/github-workflows/.github/workflows/lint.yml@2aeffdb396d59eb4650747b9769a37ef52647987 # v0.18.2
+    uses: dan-petty/github-workflows/.github/workflows/lint.yml@0dd1ed1a228546c8aaac4d4c51cbfe85502f911e # v0.20.4
     permissions:
       contents: read # Check out the repository.
 
