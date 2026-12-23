@@ -138,16 +138,22 @@ The codebase strictly decouples reusable engine primitives (`dreamscaper::engine
 - **Linux Packages** (Ubuntu / Debian):
   ```bash
   sudo apt-get update && sudo apt-get install -y \
-    pkg-config libx11-dev libasound2-dev libudev-dev \
+    build-essential pkg-config libx11-dev libasound2-dev libudev-dev \
     libxkbcommon-x11-0 libvulkan-dev libwayland-dev libxkbcommon-dev
+  # aarch64 hosts only: the linker that .cargo/config.toml sets
+  sudo apt-get install -y clang lld
   ```
 - **Fedora**:
   ```bash
-  sudo dnf install -y pkg-config libX11-devel alsa-lib-devel systemd-devel vulkan-loader-devel
+  sudo dnf install -y gcc pkg-config libX11-devel alsa-lib-devel systemd-devel vulkan-loader-devel
+  # aarch64 hosts only: the linker that .cargo/config.toml sets
+  sudo dnf install -y clang lld
   ```
 - **Arch Linux**:
   ```bash
-  sudo pacman -S --needed pkgconf alsa-lib systemd vulkan-icd-loader
+  sudo pacman -S --needed gcc pkgconf alsa-lib systemd vulkan-icd-loader
+  # aarch64 hosts only: the linker that .cargo/config.toml sets
+  sudo pacman -S --needed clang lld
   ```
 - **macOS & Windows**: Graphics drivers and native linkers are supported out-of-the-box (Metal on macOS, DirectX 12 / Vulkan on Windows).
 
