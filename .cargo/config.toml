@@ -1,10 +1,7 @@
 # Target and optimization overrides for dreamscaper
 
-# Multi-threaded linker configuration for ultra-fast compilation on Linux
-[target.x86_64-unknown-linux-gnu]
-linker = "clang"
-rustflags = ["-Clink-arg=-fuse-ld=lld"]
-
+# Multi-threaded linker for aarch64 Linux. x86_64 Linux needs no block: Rust links with its bundled
+# rust-lld there by default.
 [target.aarch64-unknown-linux-gnu]
 linker = "clang"
 rustflags = ["-Clink-arg=-fuse-ld=lld"]
@@ -15,7 +12,3 @@ rustflags = [
     "-C", "opt-level=z",
     "-C", "link-arg=--export-table",
 ]
-
-[env]
-# Enable Bevy asset hot reloading during development
-BEVY_ASSET_ROOT = { value = "assets", relative = true }
