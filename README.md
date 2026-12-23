@@ -89,6 +89,7 @@ The codebase strictly decouples reusable engine primitives (`dreamscaper::engine
 │   ├── lib.rs                       # Library entry point
 │   └── main.rs                      # Binary entry point and Bevy App bootstrap
 ├── tests/
+│   ├── cli_tests.rs                 # Integration test of a bounded headless run of the binary
 │   ├── engine_tests.rs              # Unit tests for isometric math and diurnal cycle
 │   └── integration_tests.rs         # Integration tests for Bevy App plugin registration
 ├── .cargo/
@@ -201,6 +202,25 @@ Use the included [`scripts/build.sh`](scripts/build.sh) helper:
 ./scripts/build.sh ios        # Compile iOS aarch64 binary
 ./scripts/build.sh dev        # Fast compile with dynamic linking
 ```
+
+---
+
+### 5. Headless Mode
+
+Run the simulation without a window, for example on a server or in a script:
+
+```bash
+cargo run -- --headless              # Run until you stop it
+cargo run -- --headless --ticks 120  # Exit with status 0 after 120 updates
+
+# The same runs with dynamic linking
+./scripts/run.sh headless
+./scripts/run.sh ticks 120
+```
+
+- `--headless` selects headless mode. On Linux, the app also selects it when `DISPLAY` and `WAYLAND_DISPLAY` are not set.
+- `--ticks <N>` stops a headless run after N updates. The windowed client ignores it.
+- `-h` and `--help` print the flags. An unknown flag or a bad `--ticks` value stops the app with a usage error.
 
 ---
 

@@ -2,6 +2,7 @@
 
 use bevy::app::{AppExit, ScheduleRunnerPlugin};
 use bevy::prelude::*;
+use clap::Parser;
 use dreamscaper::engine::EnginePlugin;
 use dreamscaper::game::GamePlugin;
 use std::time::Duration;
@@ -24,54 +25,31 @@ fn has_display_server() -> bool {
     true
 }
 
-/// Configuration options parsed from command-line arguments.
-#[derive(Debug, Clone)]
-pub struct LaunchConfig {
-    pub headless: bool,
-    pub max_ticks: Option<u64>,
+/// Cross-platform isometric RTS engine. Opens the windowed client by default.
+#[derive(Debug, Parser)]
+struct Cli {
+    /// Run the simulation without a window
+    #[arg(long)]
+    headless: bool,
+    /// Stop a headless run after N updates
+    #[arg(long, value_name = "N")]
+    ticks: Option<u64>,
 }
 
-/// Parses CLI arguments to determine headless execution mode and optional tick bounds.
-pub fn parse_launch_config() -> LaunchConfig {
-    let args: Vec<String> = std::env::args().collect();
-    let mut headless_flag = false;
-    let mut max_ticks = None;
-
-    let mut i = 1;
-    while i < args.len() {
-        match args[i].as_str() {
-            "--headless" | "-h" => {
-                headless_flag = true;
-            }
-            "--ticks" if i + 1 < args.len() => {
-                if let Ok(n) = args[i + 1].parse::<u64>() {
-                    max_ticks = Some(n);
-                }
-                i += 1;
-            }
-            _ => {}
-        }
-        i += 1;
-    }
-
-    // Automatically fall back to headless simulation if no display server is present
-    let headless = headless_flag || !has_display_server();
-
-    LaunchConfig {
-        headless,
-        max_ticks,
-    }
+/// Selects headless mode on request, and as the fallback when no display server is present.
+fn resolve_headless(cli_headless: bool, has_display: bool) -> bool {
+    cli_headless || !has_display
 }
 
 fn main() {
-    let config = parse_launch_config();
+    let cli = Cli::parse();
 
-    if config.headless {
+    if resolve_headless(cli.headless, has_display_server()) {
         println!("============================================================");
         println!("  Dreamscaper RTS Engine — Headless Simulation Mode");
         println!("  Display server not detected or --headless specified.");
         println!("  Executing ECS, AI compute, and map updates via ScheduleRunner.");
-        if let Some(ticks) = config.max_ticks {
+        if let Some(ticks) = cli.ticks {
             println!("  Simulation bounded to {} ticks.", ticks);
         }
         println!("============================================================");
@@ -87,7 +65,7 @@ fn main() {
             ))
             .insert_resource(HeadlessTickController {
                 current_tick: 0,
-                max_ticks: config.max_ticks,
+                max_ticks: cli.ticks,
             })
             .add_systems(Update, headless_tick_system)
             .add_plugins((EnginePlugin, GamePlugin))
@@ -143,5 +121,84 @@ fn headless_tick_system(
             );
             exit.write(AppExit::Success);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::error::ErrorKind;
+    use clap::CommandFactory;
+
+    fn parse(args: &[&str]) -> Result<Cli, clap::Error> {
+        Cli::try_parse_from([&["dreamscaper"], args].concat())
+    }
+
+    #[test]
+    fn command_definition_is_valid() {
+        Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn unknown_flag_is_a_usage_error() {
+        let error = parse(&["--bogus"]).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::UnknownArgument);
+        assert_ne!(error.exit_code(), 0);
+        assert!(error.to_string().contains("--bogus"), "{error}");
+    }
+
+    #[test]
+    fn non_numeric_tick_count_is_a_usage_error() {
+        let error = parse(&["--ticks", "abc"]).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::ValueValidation);
+        assert_ne!(error.exit_code(), 0);
+        let message = error.to_string();
+        assert!(
+            message.contains("--ticks") && message.contains("abc"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn trailing_tick_flag_is_a_usage_error() {
+        let error = parse(&["--headless", "--ticks"]).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        assert_ne!(error.exit_code(), 0);
+        assert!(error.to_string().contains("--ticks"), "{error}");
+    }
+
+    #[test]
+    fn headless_and_ticks_are_parsed() {
+        let cli = parse(&["--headless", "--ticks", "120"]).unwrap();
+        assert!(cli.headless);
+        assert_eq!(cli.ticks, Some(120));
+    }
+
+    #[test]
+    fn no_flag_means_no_headless_and_no_limit() {
+        let cli = parse(&[]).unwrap();
+        assert!(!cli.headless);
+        assert_eq!(cli.ticks, None);
+    }
+
+    #[test]
+    fn short_and_long_help_print_the_same_flag_list() {
+        let [short, long] = ["-h", "--help"].map(|flag| parse(&[flag]).unwrap_err());
+        assert_eq!(short.kind(), ErrorKind::DisplayHelp);
+        assert_eq!(short.exit_code(), 0);
+        assert_eq!(long.exit_code(), 0);
+        let help = long.to_string();
+        assert_eq!(short.to_string(), help);
+        assert!(
+            help.contains("--headless") && help.contains("--ticks"),
+            "{help}"
+        );
+    }
+
+    #[test]
+    fn headless_mode_needs_the_flag_or_no_display() {
+        assert!(resolve_headless(false, false));
+        assert!(resolve_headless(true, true));
+        assert!(!resolve_headless(false, true));
     }
 }
