@@ -1,3 +1,5 @@
+> This file describes the target design. [README.md](../README.md) lists what is built.
+
 # Dreamscaper Game Design & Mechanics
 
 ## Core Philosophy
@@ -19,7 +21,7 @@ Rather than running expensive pathfinding on the CPU for every individual unit e
 2. **GPU Steering Workgroups**: Compute shaders simulate flocking, local obstacle avoidance, separation, and terrain friction in parallel across thousands of units at sub-millisecond speeds.
 3. **High-Level CPU Strategy**: CPU systems handle strategic decision making (e.g. build queues, attack orders, tactical retreats) and dispatch coarse targets to the GPU agents.
 
-## 3. RTS Controls & Ergonomics
+## 3. Planned RTS Controls & Ergonomics
 - **Camera Controls**:
   - WASD or Middle-Mouse drag for pan.
   - Mouse wheel for smooth isometric zoom.

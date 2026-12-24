@@ -1,32 +1,61 @@
 # dreamscaper
 
-> **High-performance cross-platform isometric RTS engine written in Rust, powered by Bevy 0.13+ and GPU compute shaders.**
+> **An early prototype of an isometric real-time strategy game in Rust with the Bevy engine.**
 
 [![CI](https://github.com/dan-petty/dreamscaper/actions/workflows/ci.yml/badge.svg)](https://github.com/dan-petty/dreamscaper/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Rust: 1.76+](https://img.shields.io/badge/Rust-1.76%2B-orange.svg)](https://www.rust-lang.org/)
-[![Bevy: 0.13](https://img.shields.io/badge/Bevy-0.13-blue.svg)](https://bevyengine.org/)
-[![WebGPU](https://img.shields.io/badge/WebGPU-Supported-green.svg)](https://w3.org/TR/webgpu/)
+[![Rust: latest stable](https://img.shields.io/badge/Rust-latest%20stable-orange.svg)](https://www.rust-lang.org/)
+[![Bevy version](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fdan-petty%2Fdreamscaper%2Fmain%2FCargo.toml&query=%24.dependencies.bevy.version&label=Bevy&color=blue)](https://bevyengine.org/)
+[![Browser: WebGL2](https://img.shields.io/badge/Browser-WebGL2-green.svg)](https://www.khronos.org/webgl/)
 
-`dreamscaper` merges classic isometric RTS depth (inspired by *Age of Empires* and *Command & Conquer*) with emergent, GPU-accelerated simulation. It leverages WebGPU compute shaders (`wgpu`) to simulate autonomous steering, flow fields, and collision avoidance for thousands of units concurrently. In-game isometric tiles are living entities that dynamically modulate moisture, temperature, and visual tint according to diurnal solar cycles and environmental conditions.
+`dreamscaper` takes its ideas from classic isometric RTS games such as *Age of Empires* and *Command & Conquer*. The goal is a living map: the ground changes with the time of day, and large groups of units find their own way across it.
+
+The world simulation runs today. Terrain forms outward from an Explorer, a day clock advances, and each tile changes its moisture and temperature. You can run it headless, or in a window that shows a live text status. Unit movement, drawn tiles and units, and player controls come next.
 
 ---
 
-## 🌟 Highlights & Features
+## 🌟 What Runs Today
 
-- **Data-Driven Bevy 0.13+ ECS**: Decoupled, modular plugins for rendering, compute AI, environment management, and game logic.
-- **GPU Compute AI (`wgpu` / WGSL)**: Offloads agent pathfinding, flocking vector fields, and collision avoidance to GPU workgroups with seamless CPU simulation fallback.
-- **Dynamic Reactive Tiles**: Procedural tiles modulate elevation, surface moisture, temperature, and day/night visual shading in real time.
-- **Isometric 2:1 Projection**: Complete coordinate projection pipeline with world-to-grid mapping and automated render depth sorting.
-- **Diurnal Environment Cycle**: Configurable day/night clock governing sunlight curves, ambient light color temperature, and surface condensation.
-- **Multi-Platform Portability**: Native single-codebase builds for Linux, Windows, macOS, WebAssembly (browser), Android, and iOS.
-- **Ultra-Fast Developer Iteration**: Optional `dev` feature flag enabling Bevy dynamic linking for sub-second recompile and relink times.
+- **Terrain generation**: A 32 x 32 map gets its elevation, water, sand, meadow, forest and stone from one JSON file. The terrain forms in a wave that starts at the Explorer, and trees, stones and flora are placed on finished tiles.
+- **Day clock**: A configurable clock gives the height of the sun and tells day from night.
+- **Reactive tiles**: Tiles collect moisture and cool down at night. They dry and warm up by day.
+- **Isometric 2:1 projection**: Functions convert grid positions to screen positions and back. Each entity gets a screen position and a draw depth, and the camera follows the Explorer.
+- **Text status**: The window shows the time of day, the position of the Explorer and the progress of the terrain.
+- **Headless mode**: The same simulation runs without a window, for example on a server or in a script.
+- **Desktop and browser builds**: CI builds Linux, Windows, macOS and WebAssembly from one codebase. The browser build uses WebGL2.
+- **Modular Bevy plugins**: Engine code and game code are separate, and each subsystem is its own plugin.
+
+---
+
+## 🗺️ Planned
+
+- [ ] Unit movement ([#3](https://github.com/dan-petty/dreamscaper/issues/3)). A CPU system already gives each unit a direction and a speed. At normal frame rates each step still rounds back to the same grid cell.
+- [ ] Drawn tiles, units and landscape features, with a day/night tint on the tiles ([#11](https://github.com/dan-petty/dreamscaper/issues/11)).
+- [ ] Camera, selection and order controls ([#12](https://github.com/dan-petty/dreamscaper/issues/12)).
+- [ ] Unit separation, so that units do not overlap ([#13](https://github.com/dan-petty/dreamscaper/issues/13)).
+- [ ] Unit steering on the GPU. A draft WGSL compute shader is in `assets/shaders/ai_compute.wgsl`, and no code loads it yet.
+- [ ] Multi-tile structure placement and building construction queues.
+- [ ] Fog of war.
+- [ ] Deterministic lockstep network multiplayer.
+- [ ] Android and iOS apps.
+
+The full vision is in [docs/design.md](docs/design.md).
+
+### Planned Controls
+
+| Input | Action | Description |
+|---|---|---|
+| **Left Click** | Select Unit | Selects the unit under the cursor |
+| **Click & Drag** | Box Select | Selects all friendly units within the selection rectangle |
+| **Right Click** | Contextual Order | Gives a move or gather order to the selected units |
+| **WASD / Arrow Keys** | Pan Camera | Scrolls the isometric camera across the world map |
+| **Scroll Wheel** | Zoom | Zooms in and out |
 
 ---
 
 ## 🏛️ Engine Architecture
 
-The codebase strictly decouples reusable engine primitives (`dreamscaper::engine`) from title-specific game logic (`dreamscaper::game`):
+The codebase separates reusable engine code (`dreamscaper::engine`) from game logic (`dreamscaper::game`):
 
 ```
                                   +--------------------+
@@ -50,13 +79,13 @@ The codebase strictly decouples reusable engine primitives (`dreamscaper::engine
 
 | Module | Location | Responsibility |
 |---|---|---|
-| **Renderer** | `src/engine/renderer/` | 2:1 isometric camera projection, depth sorting, and screen-to-grid raycasts |
-| **Compute AI** | `src/engine/ai/` | WebGPU compute shader dispatching, `GpuAgent` buffer binding, and CPU fallback steering |
-| **Resources** | `src/engine/resources/` | Diurnal cycle clock (`GameTimeOfDay`), environment settings, and the embedded `terrain_config.json` parameters |
+| **Renderer** | `src/engine/renderer/` | 2:1 isometric projection math, screen position and draw depth of each entity, and a camera that follows the Explorer |
+| **AI** | `src/engine/ai/` | CPU steering that sets the direction and speed of each unit toward its target |
+| **Resources** | `src/engine/resources/` | Day clock (`GameTimeOfDay`), environment settings, and the embedded `terrain_config.json` parameters |
 | **Core ECS** | `src/engine/ecs/` | Spatial coordinates (`GridPosition`, `IsometricCoordinates`), `Unit`, and `DynamicTile` components |
-| **Game Map** | `src/game/map.rs` | Procedural isometric terrain generation and tile moisture/temperature update systems |
-| **Game Units** | `src/game/unit.rs` | Spawning, unit attributes (Worker, Scout), and player order dispatch |
-| **Game UI** | `src/game/ui.rs` | Real-time RTS HUD overlay, active unit counters, and selection indicators |
+| **Game Map** | `src/game/map.rs` | Terrain generation, the wave that forms the terrain, landscape features, and tile moisture and temperature |
+| **Game Units** | `src/game/unit.rs` | Spawning of the Explorer and a Scout with their attributes, and patrol targets for the Explorer |
+| **Game UI** | `src/game/ui.rs` | Text status with the time of day, the position of the Explorer and the terrain progress |
 
 ---
 
@@ -68,29 +97,29 @@ The codebase strictly decouples reusable engine primitives (`dreamscaper::engine
 │   ├── data/
 │   │   └── terrain_config.json      # Terrain generation parameters, embedded at compile time
 │   └── shaders/
-│       ├── ai_compute.wgsl          # WebGPU compute shader for autonomous AI steering
-│       └── tile_dynamic.wgsl        # Dynamic tile shader reacting to diurnal curves
+│       ├── ai_compute.wgsl          # Draft of unit steering in WGSL, not loaded yet
+│       └── tile_dynamic.wgsl        # Draft of the tile tint in WGSL, not loaded yet
 ├── docs/
-│   ├── api.md                       # Public APIs, coordinate formulas, and plugin interfaces
-│   ├── architecture.md              # Subsystem design, memory layouts, and data flow
-│   └── design.md                    # RTS simulation mechanics and gameplay vision
+│   ├── api.md                       # Public plugins, resources and coordinate functions
+│   ├── architecture.md              # Subsystems, build targets and planned systems
+│   └── design.md                    # Target game design and gameplay vision
 ├── scripts/
-│   ├── build.sh                     # Cross-platform compilation script (desktop, wasm, mobile)
+│   ├── build.sh                     # Build script (desktop and wasm)
 │   ├── run.sh                       # Quick runner for desktop and WebAssembly
 │   └── setup_dev.sh                 # Environment setup script for targets and dependencies
 ├── src/
 │   ├── engine/                      # Core reusable engine plugins
-│   │   ├── ai/                      # Compute shader AI & agent structures
+│   │   ├── ai/                      # Unit steering
 │   │   ├── ecs/                     # Common components & coordinate definitions
 │   │   ├── renderer/                # Isometric camera & projection math
-│   │   ├── resources/               # Environmental clock & custom map assets
+│   │   ├── resources/               # Day clock, environment & terrain config
 │   │   └── engine_plugin.rs         # Root EnginePlugin aggregating engine subsystems
 │   ├── game/                        # RTS title logic (map, units, HUD)
 │   ├── lib.rs                       # Library entry point
 │   └── main.rs                      # Binary entry point and Bevy App bootstrap
 ├── tests/
 │   ├── cli_tests.rs                 # Integration test of a bounded headless run of the binary
-│   ├── engine_tests.rs              # Unit tests for isometric math and diurnal cycle
+│   ├── engine_tests.rs              # Unit tests for isometric math and the day clock
 │   └── integration_tests.rs         # Integration tests for Bevy App plugin registration
 ├── .cargo/
 │   └── config.toml                  # Target overrides and wasm-server-runner configuration
@@ -105,29 +134,17 @@ The codebase strictly decouples reusable engine primitives (`dreamscaper::engine
 
 ---
 
-## 🎮 Controls & Mechanics
-
-| Input | Action | Description |
-|---|---|---|
-| **Left Click** | Select Unit | Selects individual unit under cursor |
-| **Click & Drag** | Box Select | Selects all friendly units within the selection rectangle |
-| **Right Click** | Contextual Order | Issues move or gather orders to selected units |
-| **WASD / Arrow Keys** | Pan Camera | Scrolls the isometric camera across the world map |
-| **Scroll Wheel** | Zoom | Zooms in/out with orthographic scale preservation |
-
----
-
 ## ⚙️ Cargo Features
 
-`dreamscaper` exposes modular feature flags to optimize compilation and platform targets:
+`dreamscaper` has these feature flags:
 
 | Feature | Default | Description |
 |---|---|---|
-| `dev` | No | Enables Bevy's `dynamic_linking` for sub-second local compile times |
+| `dev` | No | Enables `bevy/dynamic_linking` for faster local rebuilds |
 | `wasm` | No | Enables the `webgl2` feature for browser deployments |
-| `webgl2` | No | Enables WebGL2 rendering fallback for older browsers |
-| `android` | No | Enables `bevy/android_shared_stdcxx` for Android NDK builds |
-| `ios` | No | Target configuration for iOS compilation |
+| `webgl2` | No | Enables `bevy/webgl2`, the renderer of the browser build |
+| `android` | No | Enables `bevy/android-game-activity`. No app build uses it yet |
+| `ios` | No | Empty. It is reserved for a planned app |
 
 ---
 
@@ -135,7 +152,7 @@ The codebase strictly decouples reusable engine primitives (`dreamscaper::engine
 
 ### 1. Prerequisites
 
-- **Rust Toolchain**: Rust 1.76+ stable (`rustup default stable`).
+- **Rust Toolchain**: Latest stable Rust. `rust-toolchain.toml` selects the `stable` channel.
 - **Linux Packages** (Ubuntu / Debian):
   ```bash
   sudo apt-get update && sudo apt-get install -y \
@@ -168,7 +185,7 @@ Run with dynamic linking for rapid local iteration:
 cargo run --features dev
 ```
 
-For optimized release performance:
+For an optimized release build:
 
 ```bash
 cargo run --release
@@ -178,7 +195,7 @@ cargo run --release
 
 ### 3. WebAssembly (Browser)
 
-Build and run in the browser using WebGPU / WebGL2:
+Build and run in the browser with WebGL2:
 
 ```bash
 # Add Wasm target & runner
@@ -198,8 +215,6 @@ Use the included [`scripts/build.sh`](scripts/build.sh) helper:
 ```bash
 ./scripts/build.sh host       # Compile native desktop binary (target/release/dreamscaper)
 ./scripts/build.sh wasm       # Compile WebAssembly package
-./scripts/build.sh android    # Compile Android aarch64 shared library
-./scripts/build.sh ios        # Compile iOS aarch64 binary
 ./scripts/build.sh dev        # Fast compile with dynamic linking
 ```
 
@@ -247,19 +262,6 @@ This repository includes a fully configured [VS Code Dev Container](.devcontaine
 - Pre-installed Rust stable and `wasm32-unknown-unknown` target.
 - Pre-installed Linux audio (`ALSA`), `udev`, and `Vulkan` libraries.
 - Pre-configured `rust-analyzer` and `lldb` debugging extensions.
-
----
-
-## 🗺️ Roadmap
-
-- [x] Modern Bevy 0.13+ ECS & Plugin Architecture.
-- [x] Isometric 2:1 coordinate projection and depth sorting.
-- [x] WebGPU WGSL compute shaders for semi-autonomous steering.
-- [x] Diurnal daylight simulation and reactive tile dynamics.
-- [x] Multi-target matrix CI for Linux, macOS, Windows, and Wasm.
-- [ ] Multi-tile structure placement and building construction queues.
-- [ ] Fog of war compute shader pass.
-- [ ] Deterministic lockstep network multiplayer.
 
 ---
 

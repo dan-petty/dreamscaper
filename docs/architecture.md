@@ -1,6 +1,6 @@
 # Dreamscaper Architecture
 
-`dreamscaper` is engineered as a modular, high-performance isometric Real-Time Strategy (RTS) engine built on top of [Bevy 0.13+](https://bevyengine.org/) and WebGPU (`wgpu`).
+`dreamscaper` is an early prototype of an isometric real-time strategy (RTS) game in Rust with the [Bevy](https://bevyengine.org/) engine. The first sections describe what exists. [Planned Systems](#planned-systems) lists what comes next.
 
 ```
                                     +--------------------+
@@ -23,35 +23,42 @@
 ## Layer Responsibilities
 
 ### 1. Engine Layer (`dreamscaper::engine`)
-Designed to be decoupled and reusable across different isometric game titles.
+Holds the code that another isometric game can use again. It does not import the game layer.
 - **Renderer (`engine::renderer`)**:
-  - Isometric camera positioning with 2:1 projection math.
-  - Coordinate transformations between grid space $(x, y, z)$, world coordinates, and screen isometric space.
-  - Depth-sorting mechanism for sprites, dynamic tiles, and 3D billboards.
-- **GPU Compute AI (`engine::ai`)**:
-  - Direct `wgpu` compute shader pipelines via Bevy render graph.
-  - Offloads pathfinding, flocking, steering behaviors, and collision avoidance to GPU workgroups.
-  - Seamless fallback simulation pipeline for environments without compute shader support (e.g. legacy WebGL).
+  - 2:1 projection math from grid positions to isometric screen positions and back.
+  - A system that writes the screen position and the draw depth of each entity to its `Transform`.
+  - A 2D camera that follows the Explorer.
+- **AI (`engine::ai`)**:
+  - A CPU system that sets the velocity of each unit toward its target.
+  - At normal frame rates each step rounds back to the same grid cell, so units do not advance yet ([#3](https://github.com/dan-petty/dreamscaper/issues/3)).
 - **Resources (`engine::resources`)**:
-  - Time-of-day diurnal cycle clock (`GameTimeOfDay`).
-  - Environmental state manager (moisture, temperature, season).
+  - Day clock (`GameTimeOfDay`).
+  - Environment settings (`EnvironmentSettings`) with an ambient light value that follows the day clock.
   - Terrain generation parameters (`TerrainConfig`), read from `assets/data/terrain_config.json` at compile time.
 - **ECS Infrastructure (`engine::ecs`)**:
   - Base components: `GridPosition`, `IsometricCoordinates`, `Unit`, `DynamicTile`, `Selectable`.
 
 ### 2. Game Layer (`dreamscaper::game`)
-Implements RTS-specific gameplay mechanics and player interaction.
+Holds the rules and the content of the game.
 - **Map System (`game::map`)**:
-  - Procedural grid generation with elevation and biomes.
-  - Real-time tile reactivity reacting to weather and diurnal conditions.
+  - Terrain generation with elevation and tile types.
+  - A wave that forms the terrain outward from the Explorer and places landscape features.
+  - Tile moisture and temperature that follow the day clock.
 - **Unit System (`game::unit`)**:
-  - Worker, scout, and combat units.
-  - Order assignment (move, gather, patrol, attack) linked to GPU AI agent buffers.
+  - Spawns the Explorer and a Scout.
+  - Gives the Explorer a patrol target.
 - **UI System (`game::ui`)**:
-  - Selection box drag-and-drop system.
-  - Real-time HUD showing diurnal cycle clock, selected unit statistics, and minimap.
+  - A text status with the time of day, the position of the Explorer and the terrain progress.
 
-## Multi-Platform Target Strategy
-- **Desktop (Linux, macOS, Windows)**: Full Vulkan/Metal/DirectX 12 support with multi-threaded Bevy ECS and hardware GPU compute shaders.
-- **WebAssembly (wasm32-unknown-unknown)**: Builds for browsers targeting WebGPU / WebGL2 via `wasm-bindgen`.
-- **Mobile (Android, iOS)**: Native compilation targeting Vulkan on Android (`aarch64-linux-android`) and Metal on iOS (`aarch64-apple-ios`).
+## Build Targets
+- **Desktop (Linux, macOS, Windows)**: CI builds each target. Bevy selects Vulkan, Metal or DirectX 12. The window shows the text status.
+- **WebAssembly (`wasm32-unknown-unknown`)**: CI builds the browser target with the `wasm` feature, which selects WebGL2.
+- **Headless**: `--headless` runs the simulation without a window.
+
+## Planned Systems
+- **Renderer**: drawn tiles, units and landscape features, and a day/night tint. A draft tile shader is in `assets/shaders/tile_dynamic.wgsl`.
+- **AI**: flocking, collision avoidance and flow fields, with steering in a GPU compute shader. A draft is in `assets/shaders/ai_compute.wgsl`.
+- **Resources**: seasons and weather.
+- **Units**: worker and combat units, and orders to move, gather, patrol and attack.
+- **UI**: selection box, statistics of the selected unit, and minimap.
+- **Mobile**: Android and iOS apps.
