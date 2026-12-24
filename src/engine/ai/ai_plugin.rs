@@ -87,8 +87,9 @@ pub fn dispatch_ai_compute(
         let start = position.value;
         let distance = start.distance(target);
 
-        // Units keep out of the avoidance radius of a standing unit. Where that radius covers the
-        // target, the closest free point is this far from the target.
+        // Units keep out of the avoidance radius of a standing unit. Where the radius of one such unit
+        // covers the target, the closest free point is this far from the target. Several such units
+        // can keep a unit farther away, and its order then stays open.
         let blocked = neighbors
             .iter()
             .filter(|(_, stands)| *stands)

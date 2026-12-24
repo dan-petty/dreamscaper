@@ -66,7 +66,7 @@ For each other unit closer than `GpuSimConfig.avoidance_radius`, also one with n
 - **THEN** no two units are closer than 0.1 tiles and the mean distance to the target is less than 4 tiles, while with an avoidance radius of 0.0 two units are closer than 0.05 tiles
 
 ### Requirement: An order to a taken point ends beside it
-When the avoidance radius of a standing unit covers the target of a unit, the steering system SHALL end the order without a move onto the target, where the unit is within 0.1 tiles or one step of the closest free distance to the target. An arrival SHALL count for the units that the steering system moves later in the same update.
+When the avoidance radius of one standing unit covers the target of a unit, the steering system SHALL end the order without a move onto the target, where the unit is within 0.1 tiles or one step of the closest free distance to the target. Several standing units around the target can keep the unit farther away, and its order then stays open. An arrival SHALL count for the units that the steering system moves later in the same update.
 
 #### Scenario: The target is the place of a standing unit
 - **WHEN** a unit gets the position of a standing unit as its target

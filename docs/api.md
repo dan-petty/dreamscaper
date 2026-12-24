@@ -34,7 +34,7 @@ fn main() {
 - **Components**:
   - `ContinuousPosition`: Position of a moving entity in tiles. The steering system moves only entities that have it, and `GridPosition` holds the cell that contains it.
 - **Systems**:
-  - `dispatch_ai_compute`: Moves each unit on the CPU toward its `TargetDestination` at `Unit.speed`, and away from the units inside `avoidance_radius`. On arrival it clears the target. An order to a point inside the `avoidance_radius` of a standing unit ends beside it.
+  - `dispatch_ai_compute`: Moves each unit on the CPU toward its `TargetDestination` at `Unit.speed`, and away from the units inside `avoidance_radius`. On arrival it clears the target. An order to a point inside the `avoidance_radius` of one standing unit ends beside that unit. Several standing units around the point can keep a unit farther away, and its order then stays open.
 
 #### `ResourcePlugin`
 - **Resources**:
