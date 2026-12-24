@@ -1,4 +1,4 @@
-//! dreamscaper - Cross-platform isometric RTS engine in Rust powered by Bevy and GPU compute shaders.
+//! dreamscaper - Early prototype of an isometric real-time strategy game in Rust and Bevy.
 
 pub mod engine;
 pub mod game;

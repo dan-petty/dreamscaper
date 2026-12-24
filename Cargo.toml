@@ -2,11 +2,11 @@
 name = "dreamscaper"
 version = "0.1.0"
 edition = "2021"
-description = "Cross-platform isometric RTS engine written in Rust, powered by Bevy and GPU compute shaders."
+description = "Early prototype of an isometric real-time strategy game in Rust and Bevy"
 license = "MIT"
 repository = "https://github.com/dan-petty/dreamscaper"
 readme = "README.md"
-keywords = ["bevy", "rts", "isometric", "compute-shader", "wgpu"]
+keywords = ["bevy", "rts", "isometric", "wgpu"]
 categories = ["game-engines", "graphics"]
 
 [dependencies]
