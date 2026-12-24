@@ -1,12 +1,12 @@
-# Spec Delta
+# unit-movement Specification
 
 ## Purpose
 
 How units move over the map: the steering to a target at the speed of each unit, the distance they keep from each other, their arrival, and the position that the renderer reads.
 
-## ADDED Requirements
+## Requirements
 
-### Requirement: Units move by less than one tile per update
+### Requirement: Units have a position inside their cell
 The steering system SHALL keep the position of a moving entity as a continuous `Vec2` in tiles, and SHALL write `GridPosition` only when the floor of that position changes.
 
 #### Scenario: The Scout reaches its target cell
