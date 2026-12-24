@@ -19,5 +19,5 @@
 
 ## Risks / Trade-offs
 
-- **Several moving units with one target do not all arrive.** They settle around the target and keep their order, because only a standing unit ends the order of another one. The mean distance of 64 units is less than 4 tiles, as #13 asks. #12 owns group orders.
+- **Several moving units with one target do not all arrive.** They settle around the target and keep their order, because only a standing unit ends the order of another one. The mean distance of 64 units is less than 4 tiles, as #13 asks. #12 gives several selected units one target, so it decides when such an order ends.
 - **A unit that meets a standing unit exactly head-on stops in front of it.** The push and the pull are opposite, as in the shader. Obstacle avoidance is a planned system.
