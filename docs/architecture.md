@@ -29,14 +29,13 @@ Holds the code that another isometric game can use again. It does not import the
   - A system that writes the screen position and the draw depth of each entity to its `Transform`.
   - A 2D camera that follows the Explorer.
 - **AI (`engine::ai`)**:
-  - A CPU system that sets the velocity of each unit toward its target.
-  - At normal frame rates each step rounds back to the same grid cell, so units do not advance yet ([#3](https://github.com/dan-petty/dreamscaper/issues/3)).
+  - A CPU system that moves each unit to its target at its own speed, in parts of a tile, and keeps units apart.
 - **Resources (`engine::resources`)**:
   - Day clock (`GameTimeOfDay`).
   - Environment settings (`EnvironmentSettings`) with an ambient light value that follows the day clock.
   - Terrain generation parameters (`TerrainConfig`), read from `assets/data/terrain_config.json` at compile time.
 - **ECS Infrastructure (`engine::ecs`)**:
-  - Base components: `GridPosition`, `IsometricCoordinates`, `Unit`, `DynamicTile`, `Selectable`.
+  - Base components: `GridPosition`, `ContinuousPosition`, `IsometricCoordinates`, `Unit`, `DynamicTile`, `Selectable`.
 
 ### 2. Game Layer (`dreamscaper::game`)
 Holds the rules and the content of the game.
@@ -46,7 +45,7 @@ Holds the rules and the content of the game.
   - Tile moisture and temperature that follow the day clock.
 - **Unit System (`game::unit`)**:
   - Spawns the Explorer and a Scout.
-  - Gives the Explorer a patrol target.
+  - Gives the Explorer its next patrol target when it has none.
 - **UI System (`game::ui`)**:
   - A text status with the time of day, the position of the Explorer and the terrain progress.
 
@@ -57,7 +56,7 @@ Holds the rules and the content of the game.
 
 ## Planned Systems
 - **Renderer**: drawn tiles, units and landscape features, and a day/night tint. A draft tile shader is in `assets/shaders/tile_dynamic.wgsl`.
-- **AI**: flocking, collision avoidance and flow fields, with steering in a GPU compute shader. A draft is in `assets/shaders/ai_compute.wgsl`.
+- **AI**: flocking, obstacle avoidance and flow fields, with steering in a GPU compute shader. A draft is in `assets/shaders/ai_compute.wgsl`.
 - **Resources**: seasons and weather.
 - **Units**: worker and combat units, and orders to move, gather, patrol and attack.
 - **UI**: selection box, statistics of the selected unit, and minimap.

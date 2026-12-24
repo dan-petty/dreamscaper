@@ -1,7 +1,9 @@
 //! RTS unit and explorer spawning, selection, and movement order systems.
 
+use crate::engine::ai::dispatch_ai_compute;
 use crate::engine::ecs::components::{
-    Explorer, GridPosition, IsometricCoordinates, Selectable, TargetDestination, Unit, Velocity,
+    ContinuousPosition, Explorer, GridPosition, IsometricCoordinates, Selectable,
+    TargetDestination, Unit, Velocity,
 };
 use crate::engine::resources::{evaluate_terrain_sample, TerrainConfig};
 use bevy::prelude::*;
@@ -10,8 +12,13 @@ pub struct UnitPlugin;
 
 impl Plugin for UnitPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn_initial_units)
-            .add_systems(Update, (unit_order_system, explorer_patrol_system));
+        app.add_systems(Startup, spawn_initial_units).add_systems(
+            Update,
+            (
+                unit_order_system,
+                explorer_patrol_system.before(dispatch_ai_compute),
+            ),
+        );
     }
 }
 
@@ -21,6 +28,9 @@ fn spawn_initial_units(mut commands: Commands, config: Res<TerrainConfig>) {
     let center_y = (config.height / 2) as i32;
     let (center_elevation, _, _) =
         evaluate_terrain_sample(center_x as f32, center_y as f32, &config);
+
+    let explorer_cell = GridPosition::new(center_x, center_y, center_elevation);
+    let scout_cell = GridPosition::new(center_x + 1, center_y, center_elevation);
 
     // Primary centered Explorer character
     commands.spawn((
@@ -37,7 +47,8 @@ fn spawn_initial_units(mut commands: Commands, config: Res<TerrainConfig>) {
             current_hp: 150.0,
         },
         Selectable { selected: true },
-        GridPosition::new(center_x, center_y, center_elevation),
+        explorer_cell,
+        ContinuousPosition::from(explorer_cell),
         IsometricCoordinates::default(),
         Velocity::default(),
         TargetDestination { target: None },
@@ -56,7 +67,8 @@ fn spawn_initial_units(mut commands: Commands, config: Res<TerrainConfig>) {
             current_hp: 80.0,
         },
         Selectable { selected: false },
-        GridPosition::new(center_x + 1, center_y, center_elevation),
+        scout_cell,
+        ContinuousPosition::from(scout_cell),
         IsometricCoordinates::default(),
         Velocity::default(),
         TargetDestination {

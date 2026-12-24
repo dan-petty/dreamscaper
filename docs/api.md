@@ -30,9 +30,11 @@ fn main() {
 
 #### `AiPlugin`
 - **Resources**:
-  - `GpuSimConfig`: Steering parameters. The steering system reads `max_speed`. No system reads `avoidance_radius`, `agent_count` and `enabled` yet.
+  - `GpuSimConfig`: Steering parameters. The steering system reads `max_speed`, the speed of an entity that has no `Unit`, and `avoidance_radius`, the distance in tiles that units keep from each other. No system reads `agent_count` and `enabled` yet.
+- **Components**:
+  - `ContinuousPosition`: Position of a moving entity in tiles. The steering system moves only entities that have it, and `GridPosition` holds the cell that contains it.
 - **Systems**:
-  - `dispatch_ai_compute`: Steers units on the CPU. It sets the `Velocity` of each unit toward its `TargetDestination` and steps its `GridPosition`. At normal frame rates the step rounds back to the same grid cell, so units do not advance yet ([#3](https://github.com/dan-petty/dreamscaper/issues/3)).
+  - `dispatch_ai_compute`: Moves each unit on the CPU toward its `TargetDestination` at `Unit.speed`, and away from the units inside `avoidance_radius`. On arrival it clears the target. An order to a point inside the `avoidance_radius` of a standing unit ends beside it.
 
 #### `ResourcePlugin`
 - **Resources**:
