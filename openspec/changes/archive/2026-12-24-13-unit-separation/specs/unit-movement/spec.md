@@ -1,0 +1,37 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Units keep apart
+For each other unit closer than `GpuSimConfig.avoidance_radius`, also one with no target, the steering system SHALL add `normalize(diff) / distance` of the continuous positions, weighted by 1.5, to the direction to the target. It SHALL clamp the velocity to the speed of the unit.
+
+#### Scenario: Two moving units in one cell
+- **WHEN** two units in one grid cell steer to one target and are closer than the avoidance radius
+- **THEN** each velocity points away from the other unit, and its length is at most the speed of the unit
+
+#### Scenario: A standing unit pushes a moving unit
+- **WHEN** a moving unit is closer than the avoidance radius to a unit with no target
+- **THEN** the velocity of the moving unit points away from the standing unit, and the standing unit does not move
+
+#### Scenario: The radius turns separation off
+- **WHEN** the avoidance radius is 0.0, or smaller than the gap between two units
+- **THEN** both units steer straight to their target
+
+#### Scenario: Sixty-four units with one target
+- **WHEN** 64 units with speed 6.0, 0.2 tiles apart, move for 600 updates of 1/60 s to one target 10 tiles away
+- **THEN** no two units are closer than 0.1 tiles and the mean distance to the target is less than 4 tiles, while with an avoidance radius of 0.0 two units are closer than 0.05 tiles
+
+### Requirement: An order to a taken point ends beside it
+When the avoidance radius of a standing unit covers the target of a unit, the steering system SHALL end the order without a move onto the target, where the unit is within 0.1 tiles or one step of the closest free distance to the target. An arrival SHALL count for the units that the steering system moves later in the same update.
+
+#### Scenario: The target is the place of a standing unit
+- **WHEN** a unit gets the position of a standing unit as its target
+- **THEN** it stops within 0.1 tiles outside the avoidance radius of the standing unit and has no target
+
+#### Scenario: Two units reach one target in one update
+- **WHEN** two units are within one step of the same target, on opposite sides of it
+- **THEN** only one of them moves onto the target, and they stay more than 1 tile apart
+
+#### Scenario: The patrol passes the Scout
+- **WHEN** a test runs the game for 11 seconds
+- **THEN** the Explorer keeps more than 1 tile from the standing Scout and continues its patrol behind it

@@ -39,6 +39,13 @@ When a unit is within 0.1 tiles or one step of its target, the steering system S
 - **WHEN** a unit with speed 6.0 moves to a target 5 tiles away at 4 updates per second
 - **THEN** it stands on the target after 4 updates
 
+### Requirement: The screen position follows the continuous position
+`update_isometric_transforms` SHALL read the continuous position of an entity that has one, after the steering of the same update.
+
+#### Scenario: The transform moves by a part of a tile
+- **WHEN** a unit with speed 6.0 moves for one update of 1/60 s
+- **THEN** its `Transform` has moved by 0.1 tiles on the screen
+
 ### Requirement: Units keep apart
 For each other unit closer than `GpuSimConfig.avoidance_radius`, also one with no target, the steering system SHALL add `normalize(diff) / distance` of the continuous positions, weighted by 1.5, to the direction to the target. It SHALL clamp the velocity to the speed of the unit.
 
@@ -59,7 +66,7 @@ For each other unit closer than `GpuSimConfig.avoidance_radius`, also one with n
 - **THEN** no two units are closer than 0.1 tiles and the mean distance to the target is less than 4 tiles, while with an avoidance radius of 0.0 two units are closer than 0.05 tiles
 
 ### Requirement: An order to a taken point ends beside it
-When the avoidance radius of a standing unit covers the target of a unit, the steering system SHALL end the order where the unit is within 0.1 tiles or one step of the closest free distance to the target. An arrival SHALL count for the units that the steering system moves later in the same update.
+When the avoidance radius of a standing unit covers the target of a unit, the steering system SHALL end the order without a move onto the target, where the unit is within 0.1 tiles or one step of the closest free distance to the target. An arrival SHALL count for the units that the steering system moves later in the same update.
 
 #### Scenario: The target is the place of a standing unit
 - **WHEN** a unit gets the position of a standing unit as its target
@@ -72,10 +79,3 @@ When the avoidance radius of a standing unit covers the target of a unit, the st
 #### Scenario: The patrol passes the Scout
 - **WHEN** a test runs the game for 11 seconds
 - **THEN** the Explorer keeps more than 1 tile from the standing Scout and continues its patrol behind it
-
-### Requirement: The screen position follows the continuous position
-`update_isometric_transforms` SHALL read the continuous position of an entity that has one, after the steering of the same update.
-
-#### Scenario: The transform moves by a part of a tile
-- **WHEN** a unit with speed 6.0 moves for one update of 1/60 s
-- **THEN** its `Transform` has moved by 0.1 tiles on the screen
