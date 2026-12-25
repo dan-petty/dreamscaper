@@ -21,8 +21,6 @@ default = []
 dev = ["bevy/dynamic_linking"]
 webgl2 = ["bevy/webgl2"]
 wasm = ["webgl2"]
-android = ["bevy/android-game-activity"]
-ios = []
 
 [profile.dev]
 opt-level = 1

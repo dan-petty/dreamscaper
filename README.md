@@ -142,8 +142,6 @@ The codebase separates reusable engine code (`dreamscaper::engine`) from game lo
 | `dev` | No | Enables `bevy/dynamic_linking` for faster local rebuilds |
 | `wasm` | No | Enables the `webgl2` feature for browser deployments |
 | `webgl2` | No | Enables `bevy/webgl2`, the renderer of the browser build |
-| `android` | No | Enables `bevy/android-game-activity`. No app build uses it yet |
-| `ios` | No | Empty. It is reserved for a planned app |
 
 ---
 
