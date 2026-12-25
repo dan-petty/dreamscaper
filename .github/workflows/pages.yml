@@ -22,7 +22,7 @@ concurrency:
 jobs:
   pages:
     name: Pages
-    uses: dan-petty/github-workflows/.github/workflows/pages.yml@ce845a2caaadca32c8151f0558f21079288b8d1d # v0.26.0
+    uses: dan-petty/github-workflows/.github/workflows/pages.yml@b9c5d65597b54c3a633bee63064a4d9654e74df4 # v0.26.2
     permissions:
       contents: read
       pages: write
