@@ -1,6 +1,9 @@
 //! Isometric renderer plugin, projection math, and camera system.
 
-use crate::engine::ecs::components::{Explorer, GridPosition, IsometricCoordinates};
+use crate::engine::ai::dispatch_ai_compute;
+use crate::engine::ecs::components::{
+    ContinuousPosition, Explorer, GridPosition, IsometricCoordinates,
+};
 use crate::engine::resources::TerrainConfig;
 use bevy::prelude::*;
 
@@ -65,7 +68,7 @@ impl Plugin for RendererPlugin {
                 Update,
                 (
                     tile_update_system,
-                    update_isometric_transforms,
+                    update_isometric_transforms.after(dispatch_ai_compute),
                     camera_follow_explorer_system,
                 ),
             );
@@ -116,18 +119,30 @@ fn camera_follow_explorer_system(
     }
 }
 
-/// System to synchronize ECS GridPosition into IsometricCoordinates and Bevy Transform.
+type PositionChanged = Or<(Changed<GridPosition>, Changed<ContinuousPosition>)>;
+
+/// Writes the position of each entity to its IsometricCoordinates and its Transform. An entity with
+/// no ContinuousPosition is at the origin of its grid cell.
 fn update_isometric_transforms(
     camera_settings: Res<IsometricCamera>,
     mut query: Query<
-        (&GridPosition, &mut IsometricCoordinates, &mut Transform),
-        Changed<GridPosition>,
+        (
+            &GridPosition,
+            Option<&ContinuousPosition>,
+            &mut IsometricCoordinates,
+            &mut Transform,
+        ),
+        PositionChanged,
     >,
 ) {
-    for (grid_pos, mut iso_coords, mut transform) in query.iter_mut() {
+    for (grid_pos, continuous_pos, mut iso_coords, mut transform) in query.iter_mut() {
+        let position = continuous_pos
+            .copied()
+            .unwrap_or_else(|| ContinuousPosition::from(*grid_pos))
+            .value;
         let iso_vec = grid_to_isometric(
-            grid_pos.x as f32,
-            grid_pos.y as f32,
+            position.x,
+            position.y,
             grid_pos.elevation as f32,
             camera_settings.tile_width,
             camera_settings.tile_height,
@@ -136,7 +151,7 @@ fn update_isometric_transforms(
         iso_coords.screen_x = iso_vec.x;
         iso_coords.screen_y = iso_vec.y;
         // Depth-sorting: higher Y in grid space should render on top
-        let depth = -((grid_pos.x + grid_pos.y) as f32 * 0.01) + (grid_pos.elevation as f32 * 0.1);
+        let depth = -((position.x + position.y) * 0.01) + (grid_pos.elevation as f32 * 0.1);
         iso_coords.depth = depth;
 
         transform.translation.x = iso_vec.x;

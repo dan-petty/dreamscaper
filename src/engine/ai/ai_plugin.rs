@@ -1,8 +1,16 @@
-//! GPU Compute AI plugin managing unit steering, flocking, and pathfinding.
+//! AI plugin that steers units on the CPU, and the memory layout for steering on the GPU.
 
-use crate::engine::ecs::components::{GridPosition, TargetDestination, Velocity};
+use crate::engine::ecs::components::{
+    ContinuousPosition, GridPosition, TargetDestination, Unit, Velocity,
+};
 use bevy::prelude::*;
 use bytemuck::{Pod, Zeroable};
+
+/// Distance in tiles at which a unit has arrived.
+const ARRIVAL_DISTANCE: f32 = 0.1;
+
+/// Weight of the separation against the direction to the target, as in `ai_compute.wgsl`.
+const SEPARATION_WEIGHT: f32 = 1.5;
 
 /// Memory layout of agent data sent to GPU compute shaders.
 #[repr(C)]
@@ -16,10 +24,12 @@ pub struct GpuAgent {
     pub _pad: [f32; 2],
 }
 
-/// Simulation parameters for the compute shader.
+/// Steering parameters.
 #[derive(Resource, Debug, Clone)]
 pub struct GpuSimConfig {
+    /// Speed in tiles per second of an entity that has no `Unit`.
     pub max_speed: f32,
+    /// Distance in tiles that units keep from each other. 0 turns the separation off.
     pub avoidance_radius: f32,
     pub agent_count: u32,
     pub enabled: bool,
@@ -36,53 +46,79 @@ impl Default for GpuSimConfig {
     }
 }
 
-/// Plugin registering GPU compute resources and unit steering simulation systems.
+/// Plugin registering the steering parameters and the steering system.
 pub struct AiPlugin;
 
 impl Plugin for AiPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<GpuSimConfig>()
-            .add_systems(Update, (dispatch_ai_compute, sync_agent_destinations));
+            .add_systems(Update, dispatch_ai_compute);
     }
 }
 
-/// System for dispatching compute shaders or driving CPU fallback simulation.
-fn dispatch_ai_compute(
+/// Moves each unit toward its target and away from the units inside the avoidance radius.
+pub fn dispatch_ai_compute(
     time: Res<Time>,
     config: Res<GpuSimConfig>,
-    mut query: Query<(&mut GridPosition, &mut Velocity, &TargetDestination)>,
+    mut units: Query<(
+        &mut ContinuousPosition,
+        &mut GridPosition,
+        &mut Velocity,
+        &mut TargetDestination,
+        Option<&Unit>,
+    )>,
 ) {
     let delta = time.delta_secs();
-    let max_speed = config.max_speed;
+    let radius = config.avoidance_radius;
 
-    for (mut grid_pos, mut velocity, target_dest) in query.iter_mut() {
-        if let Some(target) = target_dest.target {
-            let current_pos = Vec2::new(grid_pos.x as f32, grid_pos.y as f32);
-            let diff = target - current_pos;
-            let dist = diff.length();
+    // The position of each unit at the start of the update, and whether the unit stands still.
+    let mut neighbors: Vec<(Vec2, bool)> = units
+        .iter()
+        .map(|(position, _, _, destination, _)| (position.value, destination.target.is_none()))
+        .collect();
 
-            if dist > 0.1 {
-                let dir = diff.normalize();
-                velocity.vec = dir * max_speed;
+    for (index, (mut position, mut grid_position, mut velocity, mut destination, unit)) in
+        units.iter_mut().enumerate()
+    {
+        let Some(target) = destination.target else {
+            continue;
+        };
+        let speed = unit.map_or(config.max_speed, |unit| unit.speed);
+        let start = position.value;
+        let distance = start.distance(target);
 
-                // Step discrete grid coordinates smoothly
-                let next_step = current_pos + velocity.vec * delta;
-                grid_pos.x = next_step.x.round() as i32;
-                grid_pos.y = next_step.y.round() as i32;
-            } else {
-                velocity.vec = Vec2::ZERO;
+        // Units keep out of the avoidance radius of a standing unit. Where the radius of one such unit
+        // covers the target, the closest free point is this far from the target. Several such units
+        // can keep a unit farther away, and its order then stays open.
+        let blocked = neighbors
+            .iter()
+            .filter(|(_, stands)| *stands)
+            .map(|(other, _)| radius - other.distance(target))
+            .fold(0.0, f32::max);
+
+        if distance <= blocked + ARRIVAL_DISTANCE.max(speed * delta) {
+            if blocked <= 0.0 {
+                position.value = target;
             }
+            velocity.vec = Vec2::ZERO;
+            destination.target = None;
+            // The next unit of this update must not arrive on the same point.
+            neighbors[index] = (position.value, true);
+        } else {
+            let separation: Vec2 = neighbors
+                .iter()
+                .map(|(other, _)| (start - other, start.distance(*other)))
+                .filter(|(_, gap)| *gap > 0.0001 && *gap < radius)
+                .map(|(away, gap)| away / (gap * gap))
+                .sum();
+            let direction = (target - start).normalize();
+            let steering = direction + separation * SEPARATION_WEIGHT;
+            velocity.vec = (steering * speed).clamp_length_max(speed);
+            position.value += velocity.vec * delta;
         }
-    }
-}
 
-/// Synchronizes high-level agent targets with steering logic.
-fn sync_agent_destinations(
-    mut query: Query<(&mut TargetDestination, &GridPosition), Changed<TargetDestination>>,
-) {
-    for (dest, _grid_pos) in query.iter_mut() {
-        if let Some(_target) = dest.target {
-            // Unit goal assigned or updated
-        }
+        let cell = position.value.floor().as_ivec2();
+        let elevation = grid_position.elevation;
+        grid_position.set_if_neq(GridPosition::new(cell.x, cell.y, elevation));
     }
 }

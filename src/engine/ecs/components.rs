@@ -17,6 +17,20 @@ impl GridPosition {
     }
 }
 
+/// Position of a moving entity in tiles. `GridPosition` holds the cell that contains it.
+#[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
+pub struct ContinuousPosition {
+    pub value: Vec2,
+}
+
+impl From<GridPosition> for ContinuousPosition {
+    fn from(cell: GridPosition) -> Self {
+        Self {
+            value: Vec2::new(cell.x as f32, cell.y as f32),
+        }
+    }
+}
+
 /// Continuous projected 2D isometric coordinates and render depth.
 #[derive(Component, Debug, Clone, Copy, PartialEq, Default)]
 pub struct IsometricCoordinates {

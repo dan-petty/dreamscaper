@@ -10,7 +10,7 @@
 
 `dreamscaper` takes its ideas from classic isometric RTS games such as *Age of Empires* and *Command & Conquer*. The goal is a living map: the ground changes with the time of day, and large groups of units find their own way across it.
 
-The world simulation runs today. Terrain forms outward from an Explorer, a day clock advances, and each tile changes its moisture and temperature. You can run it headless, or in a window that shows a live text status. Unit movement, drawn tiles and units, and player controls come next.
+The world simulation runs today. Terrain forms outward from an Explorer, a day clock advances, and each tile changes its moisture and temperature. Units move to their targets and keep apart. You can run it headless, or in a window that shows a live text status. Drawn tiles and units, and player controls come next.
 
 ---
 
@@ -19,6 +19,7 @@ The world simulation runs today. Terrain forms outward from an Explorer, a day c
 - **Terrain generation**: A 32 x 32 map gets its elevation, water, sand, meadow, forest and stone from one JSON file. The terrain forms in a wave that starts at the Explorer, and trees, stones and flora are placed on finished tiles.
 - **Day clock**: A configurable clock gives the height of the sun and tells day from night.
 - **Reactive tiles**: Tiles collect moisture and cool down at night. They dry and warm up by day.
+- **Unit movement**: Units steer to their targets, each at its own speed, and keep a distance from each other. The Explorer patrols the map in a widening circle.
 - **Isometric 2:1 projection**: Functions convert grid positions to screen positions and back. Each entity gets a screen position and a draw depth, and the camera follows the Explorer.
 - **Text status**: The window shows the time of day, the position of the Explorer and the progress of the terrain.
 - **Headless mode**: The same simulation runs without a window, for example on a server or in a script.
@@ -29,10 +30,8 @@ The world simulation runs today. Terrain forms outward from an Explorer, a day c
 
 ## 🗺️ Planned
 
-- [ ] Unit movement ([#3](https://github.com/dan-petty/dreamscaper/issues/3)). A CPU system already gives each unit a direction and a speed. At normal frame rates each step still rounds back to the same grid cell.
 - [ ] Drawn tiles, units and landscape features, with a day/night tint on the tiles ([#11](https://github.com/dan-petty/dreamscaper/issues/11)).
 - [ ] Camera, selection and order controls ([#12](https://github.com/dan-petty/dreamscaper/issues/12)).
-- [ ] Unit separation, so that units do not overlap ([#13](https://github.com/dan-petty/dreamscaper/issues/13)).
 - [ ] Unit steering on the GPU. A draft WGSL compute shader is in `assets/shaders/ai_compute.wgsl`, and no code loads it yet.
 - [ ] Multi-tile structure placement and building construction queues.
 - [ ] Fog of war.
@@ -80,9 +79,9 @@ The codebase separates reusable engine code (`dreamscaper::engine`) from game lo
 | Module | Location | Responsibility |
 |---|---|---|
 | **Renderer** | `src/engine/renderer/` | 2:1 isometric projection math, screen position and draw depth of each entity, and a camera that follows the Explorer |
-| **AI** | `src/engine/ai/` | CPU steering that sets the direction and speed of each unit toward its target |
+| **AI** | `src/engine/ai/` | CPU steering that moves each unit to its target and keeps units apart |
 | **Resources** | `src/engine/resources/` | Day clock (`GameTimeOfDay`), environment settings, and the embedded `terrain_config.json` parameters |
-| **Core ECS** | `src/engine/ecs/` | Spatial coordinates (`GridPosition`, `IsometricCoordinates`), `Unit`, and `DynamicTile` components |
+| **Core ECS** | `src/engine/ecs/` | Spatial coordinates (`ContinuousPosition`, `GridPosition`, `IsometricCoordinates`), `Unit`, and `DynamicTile` components |
 | **Game Map** | `src/game/map.rs` | Terrain generation, the wave that forms the terrain, landscape features, and tile moisture and temperature |
 | **Game Units** | `src/game/unit.rs` | Spawning of the Explorer and a Scout with their attributes, and patrol targets for the Explorer |
 | **Game UI** | `src/game/ui.rs` | Text status with the time of day, the position of the Explorer and the terrain progress |
@@ -120,7 +119,7 @@ The codebase separates reusable engine code (`dreamscaper::engine`) from game lo
 ├── tests/
 │   ├── cli_tests.rs                 # Integration test of a bounded headless run of the binary
 │   ├── engine_tests.rs              # Unit tests for isometric math and the day clock
-│   └── integration_tests.rs         # Integration tests for Bevy App plugin registration
+│   └── integration_tests.rs         # Integration tests of the app: plugins, terrain wave, unit movement
 ├── .cargo/
 │   └── config.toml                  # Target overrides and wasm-server-runner configuration
 ├── .devcontainer/
