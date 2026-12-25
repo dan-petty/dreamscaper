@@ -367,6 +367,24 @@ fn test_a_middle_drag_keeps_its_speed_after_a_drag_of_two_buttons() {
 }
 
 #[test]
+fn test_a_middle_drag_keeps_the_ground_under_the_pointer_after_a_zoom() {
+    let mut game = Game::with_pointer();
+    game.key(KeyCode::Equal, ButtonState::Pressed);
+    game.update(3);
+    game.key(KeyCode::Equal, ButtonState::Released);
+    game.update(1);
+    let ground = Vec2::new(0.0, 400.0);
+    let start = Vec2::new(500.0, 300.0);
+    game.show(ground, start);
+    let start = game.on_screen(ground);
+
+    let end = start + Vec2::new(100.0, 60.0);
+    game.drag(MouseButton::Middle, start, end);
+    game.update(1);
+    assert!(game.on_screen(ground).distance(end) < 0.1);
+}
+
+#[test]
 fn test_c_puts_the_camera_on_the_explorer_and_follows_again() {
     let mut game = Game::new();
     game.key(KeyCode::KeyD, ButtonState::Pressed);
