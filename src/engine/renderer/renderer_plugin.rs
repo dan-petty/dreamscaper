@@ -11,10 +11,10 @@ use bevy::prelude::*;
 pub const DEFAULT_TILE_WIDTH: f32 = 64.0;
 pub const DEFAULT_TILE_HEIGHT: f32 = 32.0;
 
-/// Draw depth of a unit or a landscape feature above the ground at its position. It is more than the
-/// depth of two rows, so a unit stays above its tile in each part of the cell, and it is no more than
-/// the depth of one elevation level.
-pub const STANDING_DEPTH: f32 = 0.1;
+/// Draw depth of a unit or a landscape feature above the ground at its position. It is almost the
+/// depth of one elevation level (0.1) and one row (0.01). So a tile that is one level higher hides the
+/// unit from the front, and not from behind.
+pub const STANDING_DEPTH: f32 = 0.109;
 
 /// Isometric camera configuration resource.
 #[derive(Resource, Debug, Clone)]

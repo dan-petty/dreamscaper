@@ -7,7 +7,7 @@ The window shows only the text status (#11). Tiles, units and landscape features
 ## What Changes
 
 - A new plugin `VisualsPlugin` gives each tile, unit and landscape feature a `Mesh2d` and a `ColorMaterial`. All tiles share one diamond mesh, and each tile type has one material.
-- On each frame the plugin multiplies the color of each tile type by the ambient light, so the tiles darken at night.
+- The plugin multiplies the color of each tile type by the ambient light, so the tiles darken at night.
 - `main` adds the plugin only for the window. The headless mode and the other tests need no render resources.
 - The camera is at depth 0. At depth 1000 it did not see the tiles with a depth below zero, which are most of the map.
 - A unit takes the elevation of the tile in its cell, and it is drawn above that tile. Units and landscape features have one common depth above the ground, so the one closer to the viewer is in front.

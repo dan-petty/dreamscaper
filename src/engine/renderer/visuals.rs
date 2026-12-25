@@ -178,11 +178,15 @@ fn tint_tiles(
     for (tile_type, handle) in &assets.tile_materials {
         if let Some(mut material) = materials.get_mut(handle) {
             let base = tile_base_color(*tile_type).to_linear();
-            material.color = Color::linear_rgb(
+            let tinted = Color::linear_rgb(
                 base.red * light.x,
                 base.green * light.y,
                 base.blue * light.z,
             );
+            // A write makes Bevy prepare each tile of this type again.
+            if material.color != tinted {
+                material.color = tinted;
+            }
         }
     }
 }

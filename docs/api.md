@@ -34,7 +34,7 @@ fn main() {
 #### `VisualsPlugin`
 `EnginePlugin` does not add this plugin. Add it after `EnginePlugin`, and only to an app that draws: it needs the assets `Mesh` and `ColorMaterial`, which `DefaultPlugins` has and `MinimalPlugins` does not.
 - Gives each entity with `DynamicTile`, `Unit` or `LandscapeFeature` a `Mesh2d` and a `MeshMaterial2d<ColorMaterial>`.
-- Multiplies the color of each tile type by `EnvironmentSettings.ambient_light` on each update.
+- Multiplies the color of each tile type by `EnvironmentSettings.ambient_light`.
 - **Functions**:
   - `tile_base_color(tile_type: TileType) -> Color`: Color of a tile type at noon.
 

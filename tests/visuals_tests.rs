@@ -1,5 +1,6 @@
 //! Integration tests for the drawn map: meshes and colours, the day and night tint, and the draw order.
 
+use bevy::camera::primitives::MeshAabb;
 use bevy::camera::Projection;
 use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
@@ -115,6 +116,52 @@ fn test_tiles_units_and_features_are_drawn() {
 }
 
 #[test]
+fn test_a_tile_mesh_covers_its_cell() {
+    let mut app = drawn_app();
+    app.update();
+    let world = app.world_mut();
+    let mesh = world
+        .query_filtered::<&Mesh2d, With<DynamicTile>>()
+        .iter(world)
+        .next()
+        .expect("a tile is drawn");
+    let bounds = world
+        .resource::<Assets<Mesh>>()
+        .get(&mesh.0)
+        .and_then(|mesh| mesh.get_aabb())
+        .expect("the tile mesh has bounds");
+
+    // The cell at the origin covers x from -32 to 32 and y from 0 to 32, with a gap of up to 1 pixel.
+    let expected = (Vec2::new(-32.0, 0.0), Vec2::new(32.0, 32.0));
+    let (min, max) = (bounds.min().truncate(), bounds.max().truncate());
+    assert!(min.x >= expected.0.x && min.y >= expected.0.y, "{min}");
+    assert!(max.x <= expected.1.x && max.y <= expected.1.y, "{max}");
+    assert!((min - expected.0).max_element() <= 1.0, "{min}");
+    assert!((expected.1 - max).max_element() <= 1.0, "{max}");
+}
+
+#[test]
+fn test_the_tint_changes_no_material_while_the_light_is_constant() {
+    let mut app = drawn_app();
+    app.update();
+    // The ambient light has a floor, which it keeps around midnight.
+    tile_colors_at(&mut app, 0.75);
+    app.world_mut()
+        .resource_mut::<Messages<AssetEvent<ColorMaterial>>>()
+        .clear();
+    for _ in 0..5 {
+        app.update();
+    }
+    let modified = app
+        .world_mut()
+        .resource_mut::<Messages<AssetEvent<ColorMaterial>>>()
+        .drain()
+        .filter(|event| matches!(event, AssetEvent::Modified { .. }))
+        .count();
+    assert_eq!(modified, 0);
+}
+
+#[test]
 fn test_tiles_share_one_material_for_each_type() {
     let mut app = finished_app();
     let world = app.world_mut();
@@ -212,6 +259,37 @@ fn test_a_unit_is_drawn_in_front_of_a_feature_behind_it_only() {
     let z = |unit| app.world().get::<Transform>(unit).unwrap().translation.z;
     assert!(z(in_front) > feature_z, "{} {feature_z}", z(in_front));
     assert!(z(behind) < feature_z, "{} {feature_z}", z(behind));
+}
+
+#[test]
+fn test_raised_ground_hides_a_unit_only_from_the_front() {
+    let mut app = App::new();
+    app.add_plugins((MinimalPlugins, AssetPlugin::default(), EnginePlugin));
+    let mut spawn = |cell: GridPosition, position: Option<Vec2>| {
+        let mut entity =
+            app.world_mut()
+                .spawn((cell, IsometricCoordinates::default(), Transform::default()));
+        if let Some(value) = position {
+            entity.insert(ContinuousPosition { value });
+        }
+        entity.id()
+    };
+    let raised_behind = spawn(GridPosition::new(6, 5, 1), None);
+    let raised_in_front = spawn(GridPosition::new(4, 5, 1), None);
+    let cell = GridPosition::new(5, 5, 0);
+    let units = [5.0, 5.4, 5.9].map(|at| spawn(cell, Some(Vec2::splat(at))));
+    app.update();
+
+    let z = |entity| app.world().get::<Transform>(entity).unwrap().translation.z;
+    for unit in units {
+        assert!(
+            z(raised_behind) < z(unit) && z(unit) < z(raised_in_front),
+            "{} < {} < {}",
+            z(raised_behind),
+            z(unit),
+            z(raised_in_front)
+        );
+    }
 }
 
 #[test]
