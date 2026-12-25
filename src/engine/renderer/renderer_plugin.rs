@@ -13,7 +13,7 @@ pub const DEFAULT_TILE_HEIGHT: f32 = 32.0;
 
 /// Draw depth of a unit or a landscape feature above the ground at its position. It is almost the
 /// depth of one elevation level (0.1) and one row (0.01). So a tile that is one level higher hides the
-/// unit from the front, and not from behind.
+/// unit from the front, and almost never from behind.
 pub const STANDING_DEPTH: f32 = 0.109;
 
 /// Isometric camera configuration resource.
