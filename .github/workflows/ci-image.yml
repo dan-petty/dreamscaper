@@ -1,0 +1,61 @@
+name: CI image
+
+# Builds ci/Dockerfile and pushes the image of the Linux jobs of ci.yml to
+# ghcr.io/dan-petty/dreamscaper-ci. A run on main moves the tag `stable`, and Renovate then updates
+# the digest in ci.yml. A run on another branch moves the tag `branch`, so a pull request can pin
+# the digest of its own image before the merge.
+on:
+  push:
+    # A path filter does not hold back the push of a tag. This filter does.
+    branches: ["**"]
+    paths:
+      - "ci/Dockerfile"
+      - ".github/workflows/ci-image.yml"
+  schedule:
+    # Each Sunday, one day before the weekly run of ci.yml: takes the new stable Rust and the
+    # updates of the Debian packages.
+    - cron: "0 6 * * 0"
+  workflow_dispatch:
+
+permissions: {}
+
+# The runs of one branch move the same tag, so they run one after the other.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
+env:
+  IMAGE: ghcr.io/dan-petty/dreamscaper-ci:${{ github.ref == 'refs/heads/main' && 'stable' || 'branch' }}
+
+jobs:
+  publish:
+    name: Build and push
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read # Check out the repository.
+      packages: write # Push the image to GHCR.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Build
+        run: docker build --tag "$IMAGE" ci
+      # The container has no network, so a toolchain, component or target that rust-toolchain.toml
+      # selects and the image does not hold fails here. In a job of ci.yml, rustup downloads it.
+      - name: Test
+        run: |
+          in_image() { docker run --rm --network none --volume "$PWD:/src:ro" --workdir /src "$IMAGE" "$@"; }
+          in_image rustup toolchain list
+          in_image cargo fmt --version
+          in_image cargo clippy --version
+          in_image rustup target list --installed | grep -x wasm32-unknown-unknown
+          in_image pkg-config --print-errors --exists x11 alsa libudev xkbcommon wayland-client vulkan
+          in_image git --version
+      - name: Push
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE")
+          echo "Pushed \`$IMAGE@${digest#*@}\`" | tee -a "$GITHUB_STEP_SUMMARY"
