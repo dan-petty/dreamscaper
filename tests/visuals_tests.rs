@@ -6,9 +6,9 @@ use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
 use dreamscaper::engine::ecs::components::{
     ContinuousPosition, DynamicTile, GridPosition, IsometricCoordinates, LandscapeFeature,
-    TerrainDevelopmentState, TileType, Unit,
+    Selectable, TerrainDevelopmentState, TileType, Unit,
 };
-use dreamscaper::engine::renderer::{tile_base_color, VisualsPlugin};
+use dreamscaper::engine::renderer::{tile_base_color, SelectionMarker, VisualsPlugin};
 use dreamscaper::engine::resources::GameTimeOfDay;
 use dreamscaper::engine::EnginePlugin;
 use dreamscaper::game::GamePlugin;
@@ -113,6 +113,30 @@ fn test_tiles_units_and_features_are_drawn() {
     let (features, drawn_features) = count_drawn::<LandscapeFeature>(&mut app);
     assert!(features > 0);
     assert_eq!(features, drawn_features);
+}
+
+#[test]
+fn test_the_marker_shows_which_units_are_selected() {
+    let mut app = drawn_app();
+    app.update();
+    app.update();
+    for selected in [true, false, true] {
+        let world = app.world_mut();
+        for mut selectable in world.query::<&mut Selectable>().iter_mut(world) {
+            selectable.selected = selected;
+        }
+        app.update();
+        let world = app.world_mut();
+        let visible: Vec<bool> = world
+            .query_filtered::<(&ChildOf, &Visibility), With<SelectionMarker>>()
+            .iter(world)
+            .map(|(unit, visibility)| {
+                assert!(world.get::<Unit>(unit.parent()).is_some());
+                *visibility != Visibility::Hidden
+            })
+            .collect();
+        assert_eq!(visible, [selected; 2]);
+    }
 }
 
 #[test]

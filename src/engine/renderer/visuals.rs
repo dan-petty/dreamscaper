@@ -1,7 +1,7 @@
 //! Meshes and colours of the windowed client, and the day and night tint of the tiles.
 
 use crate::engine::ecs::components::{
-    DynamicTile, Explorer, FeatureType, LandscapeFeature, TileType, Unit,
+    DynamicTile, Explorer, FeatureType, LandscapeFeature, Selectable, TileType, Unit,
 };
 use crate::engine::renderer::IsometricCamera;
 use crate::engine::resources::EnvironmentSettings;
@@ -12,6 +12,9 @@ use bevy::prelude::*;
 /// of its own colour. The height of the gap is half of it, as in the projection.
 const TILE_GAP: f32 = 2.0;
 
+/// Draw depth of the selection marker below its unit. The marker stays above the tile of the unit.
+const MARKER_DEPTH: f32 = 0.05;
+
 /// Draws the tiles, the units and the landscape features.
 ///
 /// Add it after `EnginePlugin`, and only to an app that has the assets `Mesh` and `ColorMaterial`.
@@ -20,10 +23,22 @@ pub struct VisualsPlugin;
 
 impl Plugin for VisualsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, load_visual_assets)
-            .add_systems(Update, (draw_tiles, draw_units, draw_features, tint_tiles));
+        app.add_systems(Startup, load_visual_assets).add_systems(
+            Update,
+            (
+                draw_tiles,
+                draw_units,
+                draw_features,
+                tint_tiles,
+                show_selection,
+            ),
+        );
     }
 }
+
+/// Ring at the feet of a unit, which shows that the unit is selected. It is a child of the unit.
+#[derive(Component)]
+pub struct SelectionMarker;
 
 /// Meshes and materials that the drawn entities share.
 #[derive(Resource)]
@@ -33,6 +48,8 @@ struct VisualAssets {
     unit_mesh: Handle<Mesh>,
     unit_material: Handle<ColorMaterial>,
     explorer_material: Handle<ColorMaterial>,
+    marker_mesh: Handle<Mesh>,
+    marker_material: Handle<ColorMaterial>,
     features: HashMap<FeatureType, (Handle<Mesh>, Handle<ColorMaterial>)>,
 }
 
@@ -103,6 +120,8 @@ fn load_visual_assets(
         unit_mesh: meshes.add(standing(Capsule2d::new(7.0, 14.0), 14.0)),
         unit_material: materials.add(Color::srgb(0.90, 0.93, 0.97)),
         explorer_material: materials.add(Color::srgb(0.98, 0.66, 0.13)),
+        marker_mesh: meshes.add(Annulus::new(11.0, 14.0)),
+        marker_material: materials.add(Color::WHITE),
         features: HashMap::default(),
     });
 }
@@ -139,10 +158,36 @@ fn draw_units(
         } else {
             &assets.unit_material
         };
-        commands.entity(entity).insert((
-            Mesh2d(assets.unit_mesh.clone()),
-            MeshMaterial2d(material.clone()),
-        ));
+        commands
+            .entity(entity)
+            .insert((
+                Mesh2d(assets.unit_mesh.clone()),
+                MeshMaterial2d(material.clone()),
+            ))
+            .with_child((
+                SelectionMarker,
+                Mesh2d(assets.marker_mesh.clone()),
+                MeshMaterial2d(assets.marker_material.clone()),
+                // The projection halves the height of a circle on the ground.
+                Transform::from_xyz(0.0, 0.0, -MARKER_DEPTH).with_scale(Vec3::new(1.0, 0.5, 1.0)),
+                Visibility::Hidden,
+            ));
+    }
+}
+
+fn show_selection(
+    units: Query<&Selectable>,
+    mut markers: Query<(&ChildOf, &mut Visibility), With<SelectionMarker>>,
+) {
+    for (unit, mut visibility) in &mut markers {
+        let is_selected = units
+            .get(unit.parent())
+            .is_ok_and(|selectable| selectable.selected);
+        visibility.set_if_neq(if is_selected {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        });
     }
 }
 

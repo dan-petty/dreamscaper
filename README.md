@@ -10,7 +10,7 @@
 
 `dreamscaper` takes its ideas from classic isometric RTS games such as *Age of Empires* and *Command & Conquer*. The goal is a living map: the ground changes with the time of day, and large groups of units find their own way across it.
 
-The world simulation runs today. Terrain forms outward from an Explorer, a day clock advances, and each tile changes its moisture and temperature. Units move to their targets and keep apart. You can run it headless, or in a window that draws the map, the units and a live text status. Player controls come next.
+The world simulation runs today. Terrain forms outward from an Explorer, a day clock advances, and each tile changes its moisture and temperature. Units move to their targets and keep apart. You can run it headless, or in a window that draws the map, the units and a live text status. In the window you move the camera, select units and send them over the map.
 
 ---
 
@@ -22,6 +22,7 @@ The world simulation runs today. Terrain forms outward from an Explorer, a day c
 - **Unit movement**: Units steer to their targets, each at its own speed, and keep a distance from each other. The Explorer patrols the map in a widening circle.
 - **Isometric 2:1 projection**: Functions convert grid positions to screen positions and back. Each entity gets a screen position and a draw depth, and the camera follows the Explorer.
 - **Drawn map**: The window draws each tile as a diamond in the color of its type, and trees, stones, flora and units as simple shapes on top. The tiles darken at night and brighten toward noon.
+- **Player controls**: You pan and zoom the camera, select units with a click or a box, and send them to a tile. A ring shows which units are selected.
 - **Text status**: The window shows the time of day, the position of the Explorer and the progress of the terrain.
 - **Headless mode**: The same simulation runs without a window, for example on a server or in a script.
 - **Desktop and browser builds**: CI builds Linux, Windows, macOS and WebAssembly from one codebase. The browser build uses WebGL2.
@@ -31,7 +32,7 @@ The world simulation runs today. Terrain forms outward from an Explorer, a day c
 
 ## 🗺️ Planned
 
-- [ ] Camera, selection and order controls ([#12](https://github.com/dan-petty/dreamscaper/issues/12)).
+- [ ] Gather orders, a drawn selection box, and a turn of the view with Q and E.
 - [ ] Unit steering on the GPU. A draft WGSL compute shader is in `assets/shaders/ai_compute.wgsl`, and no code loads it yet.
 - [ ] Multi-tile structure placement and building construction queues.
 - [ ] Fog of war.
@@ -40,15 +41,16 @@ The world simulation runs today. Terrain forms outward from an Explorer, a day c
 
 The full vision is in [docs/design.md](docs/design.md).
 
-### Planned Controls
+### Controls
 
 | Input | Action | Description |
 |---|---|---|
-| **Left Click** | Select Unit | Selects the unit under the cursor |
-| **Click & Drag** | Box Select | Selects all friendly units within the selection rectangle |
-| **Right Click** | Contextual Order | Gives a move or gather order to the selected units |
-| **WASD / Arrow Keys** | Pan Camera | Scrolls the isometric camera across the world map |
-| **Scroll Wheel** | Zoom | Zooms in and out |
+| **Left Click** | Select Unit | Selects the unit under the cursor. A click on no unit clears the selection |
+| **Left Drag** | Box Select | Selects your units inside the rectangle of the drag. The rectangle is not drawn yet |
+| **Right Click** | Move Order | Sends the selected units to the tile under the cursor. The Explorer goes back to its patrol after it arrives |
+| **WASD / Middle Drag** | Pan Camera | Moves the camera over the map and stops the follow of the Explorer |
+| **Scroll Wheel / = and -** | Zoom | Zooms in and out |
+| **C** | Follow Explorer | Puts the camera on the Explorer and follows it again |
 
 ---
 
@@ -84,6 +86,7 @@ The codebase separates reusable engine code (`dreamscaper::engine`) from game lo
 | **Core ECS** | `src/engine/ecs/` | Spatial coordinates (`ContinuousPosition`, `GridPosition`, `IsometricCoordinates`), `Unit`, and `DynamicTile` components |
 | **Game Map** | `src/game/map.rs` | Terrain generation, the wave that forms the terrain, landscape features, and tile moisture and temperature |
 | **Game Units** | `src/game/unit.rs` | Spawning of the Explorer and a Scout with their attributes, and patrol targets for the Explorer |
+| **Game Input** | `src/game/input.rs` | Camera controls, unit selection and move orders of the window |
 | **Game UI** | `src/game/ui.rs` | Text status with the time of day, the position of the Explorer and the terrain progress |
 
 ---
@@ -112,12 +115,13 @@ The codebase separates reusable engine code (`dreamscaper::engine`) from game lo
 │   │   ├── renderer/                # Isometric camera, projection math & visuals
 │   │   ├── resources/               # Day clock, environment & terrain config
 │   │   └── engine_plugin.rs         # Root EnginePlugin aggregating engine subsystems
-│   ├── game/                        # RTS title logic (map, units, HUD)
+│   ├── game/                        # RTS title logic (map, units, controls, HUD)
 │   ├── lib.rs                       # Library entry point
 │   └── main.rs                      # Binary entry point and Bevy App bootstrap
 ├── tests/
 │   ├── cli_tests.rs                 # Integration test of a bounded headless run of the binary
 │   ├── engine_tests.rs              # Unit tests for isometric math and the day clock
+│   ├── input_tests.rs               # Integration tests of the controls: camera, selection, orders
 │   ├── integration_tests.rs         # Integration tests of the app: plugins, terrain wave, unit movement
 │   └── visuals_tests.rs             # Integration tests of the drawn map: colors, tint, draw order
 ├── .cargo/

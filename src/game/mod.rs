@@ -1,5 +1,6 @@
 //! Game logic, map generation, RTS units, and UI overlays.
 
+pub mod input;
 pub mod map;
 pub mod ui;
 pub mod unit;

@@ -5,6 +5,7 @@ use bevy::prelude::*;
 use clap::Parser;
 use dreamscaper::engine::renderer::VisualsPlugin;
 use dreamscaper::engine::EnginePlugin;
+use dreamscaper::game::input::PlayerInputPlugin;
 use dreamscaper::game::GamePlugin;
 use std::time::Duration;
 
@@ -91,7 +92,13 @@ fn main() {
                     })
                     .set(ImagePlugin::default_nearest()),
             )
-            .add_plugins((EnginePlugin, GamePlugin, VisualsPlugin))
+            .add_plugins((
+                EnginePlugin,
+                GamePlugin,
+                VisualsPlugin,
+                PlayerInputPlugin,
+                MeshPickingPlugin,
+            ))
             .insert_resource(ClearColor(Color::srgb(0.08, 0.09, 0.11)))
             .run();
     }

@@ -10,7 +10,7 @@ keywords = ["bevy", "rts", "isometric", "wgpu"]
 categories = ["game-engines", "graphics"]
 
 [dependencies]
-bevy = { version = "0.20.1", default-features = true }
+bevy = { version = "0.20.1", features = ["pan_camera"] }
 bytemuck = { version = "1.25.2", features = ["derive"] }
 clap = { version = "4.6.10", features = ["derive"] }
 serde = { version = "1.0.230", features = ["derive"] }

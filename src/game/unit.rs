@@ -18,7 +18,6 @@ impl Plugin for UnitPlugin {
         app.add_systems(Startup, spawn_initial_units).add_systems(
             Update,
             (
-                unit_order_system,
                 explorer_patrol_system.before(dispatch_ai_compute),
                 follow_ground_elevation
                     .after(dispatch_ai_compute)
@@ -85,15 +84,6 @@ fn spawn_initial_units(mut commands: Commands, config: Res<TerrainConfig>) {
         GlobalTransform::default(),
         Name::new("Surveyor_Scout_1"),
     ));
-}
-
-/// Process player orders to assigned target destinations.
-fn unit_order_system(query: Query<(&Selectable, &TargetDestination), With<Unit>>) {
-    for (selectable, dest) in query.iter() {
-        if selectable.selected && dest.target.is_none() {
-            // Awaiting player click or programmatic order
-        }
-    }
 }
 
 /// Gently directs idle explorers to discover surrounding perimeter when idle.
