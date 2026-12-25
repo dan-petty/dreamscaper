@@ -4,6 +4,7 @@ use crate::engine::ecs::components::{
     DynamicTile, Explorer, FeatureType, GridPosition, IsometricCoordinates, LandscapeFeature,
     TerrainDevelopmentState, TileType,
 };
+use crate::engine::renderer::{grid_to_isometric, ground_depth, IsometricCamera, STANDING_DEPTH};
 use crate::engine::resources::{
     evaluate_terrain_sample, GameTimeOfDay, TerrainConfig, TerrainTheme,
 };
@@ -112,9 +113,10 @@ fn generate_map(mut commands: Commands, config: Res<TerrainConfig>) {
 }
 
 /// Drives the radial crystallization wave outward from the Explorer over time.
-fn progressive_terrain_genesis_system(
+pub fn progressive_terrain_genesis_system(
     time: Res<Time>,
     config: Res<TerrainConfig>,
+    camera: Res<IsometricCamera>,
     mut wave: ResMut<TerrainExpansionWave>,
     explorer_query: Query<&GridPosition, With<Explorer>>,
     mut tile_query: Query<
@@ -140,6 +142,17 @@ fn progressive_terrain_genesis_system(
         .next()
         .map(|pos| (pos.x as f32, pos.y as f32))
         .unwrap_or_else(|| (config.width as f32 * 0.5, config.height as f32 * 0.5));
+
+    // A feature stands in the middle of its cell. Its tile is at the origin of the cell.
+    let middle = Vec2::splat(0.5);
+    let feature_offset = grid_to_isometric(
+        middle.x,
+        middle.y,
+        0.0,
+        camera.tile_width,
+        camera.tile_height,
+    )
+    .extend(ground_depth(middle, 0) + STANDING_DEPTH);
 
     let wave_radius = 1.0 + (config.wave_expansion_speed * wave.elapsed_time);
 
@@ -185,7 +198,7 @@ fn progressive_terrain_genesis_system(
                                 scale: 0.75 + (hash * 0.4),
                                 variant: ((hash * 100.0) as u32) % 4,
                             },
-                            Transform::from_xyz(0.0, 16.0, 0.5),
+                            Transform::from_translation(feature_offset),
                             GlobalTransform::default(),
                             Name::new(format!("Feature_{:?}", feature_type)),
                         ));

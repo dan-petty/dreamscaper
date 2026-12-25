@@ -11,6 +11,11 @@ use bevy::prelude::*;
 pub const DEFAULT_TILE_WIDTH: f32 = 64.0;
 pub const DEFAULT_TILE_HEIGHT: f32 = 32.0;
 
+/// Draw depth of a unit or a landscape feature above the ground at its position. It is almost the
+/// depth of one elevation level (0.1) and one row (0.01). So a tile that is one level higher hides the
+/// unit from the front, and almost never from behind.
+pub const STANDING_DEPTH: f32 = 0.109;
+
 /// Isometric camera configuration resource.
 #[derive(Resource, Debug, Clone)]
 pub struct IsometricCamera {
@@ -57,7 +62,14 @@ pub fn isometric_to_grid(screen_x: f32, screen_y: f32, tile_w: f32, tile_h: f32)
     Vec2::new(grid_x, grid_y)
 }
 
-/// Renderer plugin configuring isometric camera, coordinate conversion, and dynamic tile updates.
+/// Draw depth of the ground at a position in tiles. A row that is closer to the viewer has a lower
+/// x + y and is on top, and a higher elevation is on top of the rows behind it.
+#[inline]
+pub fn ground_depth(position: Vec2, elevation: i32) -> f32 {
+    -((position.x + position.y) * 0.01) + (elevation as f32 * 0.1)
+}
+
+/// Renderer plugin configuring isometric camera, coordinate conversion, and draw depth.
 pub struct RendererPlugin;
 
 impl Plugin for RendererPlugin {
@@ -67,7 +79,6 @@ impl Plugin for RendererPlugin {
             .add_systems(
                 Update,
                 (
-                    tile_update_system,
                     update_isometric_transforms.after(dispatch_ai_compute),
                     camera_follow_explorer_system,
                 ),
@@ -93,7 +104,9 @@ fn setup_camera(
         camera_settings.tile_height,
     );
 
-    let initial_pos = Vec3::new(center_iso.x, center_iso.y, 1000.0) + camera_settings.offset;
+    // The 2D projection of Bevy sees 1000 units to each side of the camera. The draw depth of most
+    // tiles is below zero, so the camera is at depth zero.
+    let initial_pos = center_iso.extend(0.0) + camera_settings.offset;
 
     commands.spawn((
         Camera2d,
@@ -122,8 +135,8 @@ fn camera_follow_explorer_system(
 type PositionChanged = Or<(Changed<GridPosition>, Changed<ContinuousPosition>)>;
 
 /// Writes the position of each entity to its IsometricCoordinates and its Transform. An entity with
-/// no ContinuousPosition is at the origin of its grid cell.
-fn update_isometric_transforms(
+/// no ContinuousPosition is at the origin of its grid cell. An entity that has one stands on the ground.
+pub fn update_isometric_transforms(
     camera_settings: Res<IsometricCamera>,
     mut query: Query<
         (
@@ -150,18 +163,16 @@ fn update_isometric_transforms(
 
         iso_coords.screen_x = iso_vec.x;
         iso_coords.screen_y = iso_vec.y;
-        // Depth-sorting: higher Y in grid space should render on top
-        let depth = -((position.x + position.y) * 0.01) + (grid_pos.elevation as f32 * 0.1);
+        let standing = if continuous_pos.is_some() {
+            STANDING_DEPTH
+        } else {
+            0.0
+        };
+        let depth = ground_depth(position, grid_pos.elevation) + standing;
         iso_coords.depth = depth;
 
         transform.translation.x = iso_vec.x;
         transform.translation.y = iso_vec.y;
         transform.translation.z = depth;
     }
-}
-
-/// System for reacting to time of day or environmental conditions to update tiles.
-fn tile_update_system(time: Res<Time>) {
-    // Dynamically modulates shader uniforms and environmental conditions
-    let _elapsed = time.elapsed_secs();
 }
