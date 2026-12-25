@@ -33,6 +33,8 @@ fn setup_ui(mut commands: Commands) {
             padding: UiRect::all(Val::Px(8.0)),
             ..default()
         },
+        // A click on the text goes to the map below it.
+        Pickable::IGNORE,
         HudText,
     ));
 }

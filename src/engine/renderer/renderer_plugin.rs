@@ -69,18 +69,58 @@ pub fn ground_depth(position: Vec2, elevation: i32) -> f32 {
     -((position.x + position.y) * 0.01) + (elevation as f32 * 0.1)
 }
 
+/// Returns the tile that is drawn at a point of the world. Where a raised tile covers another one, it is
+/// the tile in front.
+pub fn tile_at(
+    point: Vec2,
+    tiles: impl IntoIterator<Item = GridPosition>,
+    tile_w: f32,
+    tile_h: f32,
+) -> Option<GridPosition> {
+    let depth =
+        |tile: &GridPosition| ground_depth(Vec2::new(tile.x as f32, tile.y as f32), tile.elevation);
+    tiles
+        .into_iter()
+        .filter(|tile| {
+            let origin = grid_to_isometric(
+                tile.x as f32,
+                tile.y as f32,
+                tile.elevation as f32,
+                tile_w,
+                tile_h,
+            );
+            let offset = point - origin;
+            let inside = isometric_to_grid(offset.x, offset.y, tile_w, tile_h);
+            (0.0..1.0).contains(&inside.x) && (0.0..1.0).contains(&inside.y)
+        })
+        .max_by(|a, b| depth(a).total_cmp(&depth(b)))
+}
+
+/// Whether the camera follows the Explorer. It does so at the start.
+#[derive(Resource, Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CameraFollow(pub bool);
+
+impl Default for CameraFollow {
+    fn default() -> Self {
+        Self(true)
+    }
+}
+
 /// Renderer plugin configuring isometric camera, coordinate conversion, and draw depth.
 pub struct RendererPlugin;
 
 impl Plugin for RendererPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<IsometricCamera>()
+            .init_resource::<CameraFollow>()
             .add_systems(Startup, setup_camera)
             .add_systems(
                 Update,
                 (
                     update_isometric_transforms.after(dispatch_ai_compute),
-                    camera_follow_explorer_system,
+                    camera_follow_explorer_system
+                        .after(update_isometric_transforms)
+                        .run_if(|follow: Res<CameraFollow>| follow.0),
                 ),
             );
     }
@@ -116,7 +156,7 @@ fn setup_camera(
 }
 
 /// Smoothly pans camera to follow the Explorer character.
-fn camera_follow_explorer_system(
+pub fn camera_follow_explorer_system(
     explorer_query: Query<&IsometricCoordinates, With<Explorer>>,
     mut camera_query: Query<&mut Transform, With<Camera2d>>,
 ) {

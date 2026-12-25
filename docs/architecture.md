@@ -27,7 +27,8 @@ Holds the code that another isometric game can use again. It does not import the
 - **Renderer (`engine::renderer`)**:
   - 2:1 projection math from grid positions to isometric screen positions and back.
   - A system that writes the screen position and the draw depth of each entity to its `Transform`.
-  - A 2D camera that follows the Explorer.
+  - A 2D camera that follows the Explorer while `CameraFollow` is on.
+  - `tile_at`, which finds the tile that is drawn at a point.
   - `VisualsPlugin`, which gives tiles, units and landscape features their meshes and colors, and tints the tiles with the ambient light. Only the window adds it.
 - **AI (`engine::ai`)**:
   - A CPU system that moves each unit to its target at its own speed, in parts of a tile, and keeps units apart.
@@ -48,6 +49,8 @@ Holds the rules and the content of the game.
   - Spawns the Explorer and a Scout.
   - Gives the Explorer its next patrol target when it has none.
   - Gives each unit the elevation of the tile in its cell.
+- **Input System (`game::input`)**:
+  - `PlayerInputPlugin`, which pans and zooms the camera, selects units and gives move orders. Only the window adds it.
 - **UI System (`game::ui`)**:
   - A text status with the time of day, the position of the Explorer and the terrain progress.
 
@@ -59,6 +62,6 @@ Holds the rules and the content of the game.
 ## Planned Systems
 - **AI**: flocking, obstacle avoidance and flow fields, with steering in a GPU compute shader. A draft is in `assets/shaders/ai_compute.wgsl`.
 - **Resources**: seasons and weather.
-- **Units**: worker and combat units, and orders to move, gather, patrol and attack.
-- **UI**: selection box, statistics of the selected unit, and minimap.
+- **Units**: worker and combat units, and orders to gather, patrol and attack.
+- **UI**: a drawn selection box, statistics of the selected unit, and minimap.
 - **Mobile**: Android and iOS apps.
