@@ -43,8 +43,8 @@ impl Plugin for PlayerInputPlugin {
                     .before(camera_follow_explorer_system),
             )
             .add_observer(make_unit_pickable)
-            .add_observer(stop_follow_on_mouse_pan)
-            .add_observer(click)
+            .add_observer(pan_with_middle_drag)
+            .add_observer(press)
             .add_observer(select_in_box);
     }
 }
@@ -61,8 +61,12 @@ fn add_camera_controls(
             // A turn of the camera does not turn the isometric projection.
             key_rotate_ccw: None,
             key_rotate_cw: None,
+            // Bevy 0.20 zooms out with `key_zoom_in` and in with `key_zoom_out`.
+            key_zoom_in: Some(KeyCode::Minus),
+            key_zoom_out: Some(KeyCode::Equal),
+            // The mouse pan of Bevy 0.20 stays at double speed after a drag of two buttons.
             mouse_pan_settings: MousePanSettings {
-                enabled: true,
+                enabled: false,
                 button: PointerButton::Middle,
             },
             ..default()
@@ -100,17 +104,20 @@ fn camera_keys(
     }
 }
 
-fn stop_follow_on_mouse_pan(
+/// Moves the camera with a middle drag, so that the ground stays under the pointer.
+fn pan_with_middle_drag(
     drag: On<PointerDrag>,
-    cameras: Query<&PanCamera>,
+    windows: Query<(), With<Window>>,
+    mut camera: Single<&mut Transform, With<PanCamera>>,
     mut follow: ResMut<CameraFollow>,
 ) {
-    if cameras
-        .iter()
-        .any(|camera| camera.mouse_pan_settings.button == drag.button)
-    {
-        follow.0 = false;
+    if !windows.contains(drag.entity) || drag.button != PointerButton::Middle {
+        return;
     }
+    follow.0 = false;
+    let step = drag.delta * camera.scale.truncate();
+    camera.translation.x -= step.x;
+    camera.translation.y += step.y;
 }
 
 /// True for a drag that is long enough to draw a box.
@@ -132,23 +139,22 @@ pub fn move_target(unit: &Unit, selectable: &Selectable, tile: GridPosition) -> 
 /// Selects the unit under the pointer on a left click, and orders the selected units to the tile under
 /// it on a right click.
 ///
-/// It reads the release of the button. Bevy sends `PointerClick` only when the press was on the same
-/// entity, and an entity can move away under the pointer while the camera follows the Explorer.
-fn click(
-    release: On<PointerRelease>,
+/// It reads the press of the button, because a unit can move away from the pointer before the release.
+fn press(
+    press: On<PointerPress>,
     windows: Query<(), With<Window>>,
-    camera: Single<(&Camera, &GlobalTransform)>,
+    camera: Single<(&Camera, &GlobalTransform), With<PanCamera>>,
     settings: Res<IsometricCamera>,
     tiles: Query<&GridPosition, With<DynamicTile>>,
     mut units: Query<(Entity, &Unit, &mut Selectable, &mut TargetDestination)>,
 ) {
     // The event goes from the entity under the pointer up to the window. Read it once, at the window.
-    if !windows.contains(release.entity) {
+    if !windows.contains(press.entity) {
         return;
     }
-    match release.button {
+    match press.button {
         PointerButton::Primary => {
-            let clicked = release.original_event_target();
+            let clicked = press.original_event_target();
             for (entity, _, mut selectable, _) in &mut units {
                 selectable.set_if_neq(Selectable {
                     selected: entity == clicked,
@@ -158,7 +164,7 @@ fn click(
         PointerButton::Secondary => {
             let (camera, transform) = *camera;
             let tile = camera
-                .viewport_to_world_2d(transform, release.pointer.position)
+                .viewport_to_world_2d(transform, press.pointer.position)
                 .ok()
                 .and_then(|point| {
                     tile_at(
@@ -181,12 +187,12 @@ fn click(
     }
 }
 
-/// Selects the units of the player inside the box of a left drag. Bevy sends the end of a drag after the
-/// release of the button, so the box replaces the selection of the click.
+/// Selects the units of the player inside the box of a left drag. The box replaces the selection of the
+/// press that started the drag.
 fn select_in_box(
     drag: On<PointerDragEnd>,
     windows: Query<(), With<Window>>,
-    camera: Single<(&Camera, &GlobalTransform)>,
+    camera: Single<(&Camera, &GlobalTransform), With<PanCamera>>,
     mut units: Query<(&Unit, &Transform, &mut Selectable)>,
 ) {
     if !windows.contains(drag.entity)

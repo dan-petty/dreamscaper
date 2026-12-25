@@ -17,6 +17,14 @@ The window SHALL pan the camera with WASD and with a middle-mouse drag, and zoom
 - **WHEN** a test sends one `MouseWheel` message
 - **THEN** the scale of the camera `Transform` changes, and the camera still follows the Explorer
 
+#### Scenario: Press the zoom keys
+- **WHEN** a test holds `=`, and then `-`
+- **THEN** the camera zooms in, and then out
+
+#### Scenario: Drag with the middle button
+- **WHEN** a test drags the pointer 100 pixels with the middle button, also after a drag with two buttons
+- **THEN** the camera moves by the same 100 pixels
+
 #### Scenario: Press Q and E
 - **WHEN** a test holds `Q`, and then `E`
 - **THEN** the rotation of the camera does not change
@@ -43,6 +51,14 @@ A left click on a unit SHALL select that unit only, and a left click on no unit 
 - **WHEN** a test clicks on the first of two units, and then on no unit
 - **THEN** only the first unit is selected, and after the second click no unit is
 
+#### Scenario: Click on a unit that moves
+- **WHEN** a test presses the button on a moving unit, and the unit leaves the pointer before the release
+- **THEN** the unit is selected
+
+#### Scenario: Click on a unit below the text status
+- **WHEN** a test clicks on a unit that the text status covers
+- **THEN** the unit is selected
+
 ### Requirement: A left drag selects the units in a box
 A left drag of 4 logical pixels or more SHALL select the units of the player inside the box, and no other unit. A shorter drag SHALL count as a click.
 
@@ -51,8 +67,8 @@ A left drag of 4 logical pixels or more SHALL select the units of the player ins
 - **THEN** only the unit of the player inside the box is selected
 
 #### Scenario: A drag of 2 pixels
-- **WHEN** a test ends a drag of 2 logical pixels
-- **THEN** the selection does not change
+- **WHEN** a test drags the pointer 2 logical pixels on a unit
+- **THEN** the unit is selected, as after a click
 
 ### Requirement: A right click orders a move
 A right click on a tile SHALL set the target of each selected unit of the player to the middle of that tile. A right click outside the map SHALL change no target.

@@ -28,14 +28,14 @@ None.
 ## Impact
 
 - `Cargo.toml` turns on the feature `pan_camera` of `bevy`, which adds the crate `bevy_camera_controller` 0.20.1.
-- `src/game/input.rs`, `src/engine/renderer/`, `src/game/unit.rs`, `src/main.rs`, `tests/input_tests.rs`, `tests/visuals_tests.rs`.
+- `src/game/input.rs`, `src/engine/renderer/`, `src/game/unit.rs`, `src/game/ui.rs`, `src/main.rs`, `tests/input_tests.rs`, `tests/visuals_tests.rs`.
 - New public API: `PlayerInputPlugin`, `PLAYER_TEAM`, `is_drag`, `is_in_box`, `move_target`, `CameraFollow`, `tile_at` and `SelectionMarker`.
 - The change fits in one pull request.
 
 ## Feasibility
 
-- `PanCamera` of `bevy_camera_controller` 0.20.1 pans with one key for each direction and with a drag of one mouse button, and it writes the zoom to the scale of the camera `Transform`.
-- `bevy_picking` 0.20.1 sends `PointerRelease` for each release over the window. It sends `PointerClick` only when the press was on the same entity. The end of a drag comes after the release.
+- `PanCamera` of `bevy_camera_controller` 0.20.1 pans with one key for each direction, and it writes the zoom to the scale of the camera `Transform`. Its zoom keys are reversed, and its pan with the mouse can stay at double speed, as `design.md` tells.
+- `bevy_picking` 0.20.1 sends `PointerPress` to the entity under the pointer and then to the window. It sends `PointerClick` only when the release is on the same entity as the press.
 - `isometric_to_grid` has no elevation parameter. For a point on a tile one level high, it gives a point half a cell farther in x and in y.
 
 ## Existing Tool Considered

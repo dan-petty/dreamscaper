@@ -1,19 +1,22 @@
 //! Integration tests for the controls of the window: camera, selection and orders.
 
-use bevy::camera::{NormalizedRenderTarget, Projection, RenderTargetInfo};
+use bevy::app::PluginsState;
+use bevy::audio::AudioPlugin;
 use bevy::input::keyboard::{Key, KeyboardInput};
-use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
+use bevy::input::mouse::{MouseButtonInput, MouseScrollUnit, MouseWheel};
 use bevy::input::{ButtonState, InputPlugin};
-use bevy::picking::backend::HitData;
-use bevy::picking::pointer::{Location, PointerId};
+use bevy::log::LogPlugin;
 use bevy::prelude::*;
+use bevy::render::settings::WgpuSettings;
+use bevy::render::RenderPlugin;
 use bevy::time::TimeUpdateStrategy;
-use bevy::window::{PrimaryWindow, WindowRef};
+use bevy::window::{CursorMoved, PrimaryWindow, WindowEvent};
+use bevy::winit::WinitPlugin;
 use dreamscaper::engine::ecs::components::{
     ContinuousPosition, Explorer, GridPosition, IsometricCoordinates, Selectable,
     TargetDestination, Unit, Velocity,
 };
-use dreamscaper::engine::renderer::{grid_to_isometric, tile_at, CameraFollow};
+use dreamscaper::engine::renderer::{grid_to_isometric, tile_at, CameraFollow, VisualsPlugin};
 use dreamscaper::engine::EnginePlugin;
 use dreamscaper::game::input::{is_drag, is_in_box, move_target, PlayerInputPlugin, PLAYER_TEAM};
 use dreamscaper::game::GamePlugin;
@@ -21,7 +24,7 @@ use std::time::Duration;
 
 const WINDOW_SIZE: Vec2 = Vec2::new(1280.0, 720.0);
 
-/// The game with its controls, a window entity, and a camera that knows the size of the window.
+/// The game with its controls, and the entities of its window and camera.
 struct Game {
     app: App,
     window: Entity,
@@ -29,6 +32,7 @@ struct Game {
 }
 
 impl Game {
+    /// The game with no picking, for the keys and the wheel.
     fn new() -> Self {
         let mut app = App::new();
         app.add_plugins((
@@ -39,27 +43,68 @@ impl Game {
             EnginePlugin,
             GamePlugin,
             PlayerInputPlugin,
-        ))
-        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(
+        ));
+        app.world_mut().spawn((Window::default(), PrimaryWindow));
+        Self::start(app)
+    }
+
+    /// The game of the windowed client with no display and no GPU. The camera does not follow the
+    /// Explorer. The pointer events come from Bevy.
+    fn with_pointer() -> Self {
+        let mut app = App::new();
+        app.add_plugins(
+            DefaultPlugins
+                .build()
+                .disable::<WinitPlugin>()
+                .disable::<LogPlugin>()
+                .disable::<AudioPlugin>()
+                .set(RenderPlugin {
+                    render_creation: WgpuSettings {
+                        backends: None,
+                        ..default()
+                    }
+                    .into(),
+                    ..default()
+                })
+                .set(WindowPlugin {
+                    primary_window: Some(Window {
+                        resolution: WINDOW_SIZE.as_uvec2().into(),
+                        ..default()
+                    }),
+                    ..default()
+                }),
+        )
+        .add_plugins((
+            EnginePlugin,
+            GamePlugin,
+            VisualsPlugin,
+            PlayerInputPlugin,
+            MeshPickingPlugin,
+        ));
+        while app.plugins_state() == PluginsState::Adding {
+            std::thread::yield_now();
+        }
+        app.finish();
+        app.cleanup();
+        let mut game = Self::start(app);
+        game.app.world_mut().resource_mut::<CameraFollow>().0 = false;
+        game
+    }
+
+    fn start(mut app: App) -> Self {
+        app.insert_resource(TimeUpdateStrategy::ManualDuration(Duration::from_secs_f32(
             1.0 / 60.0,
         )));
-        let window = app
-            .world_mut()
-            .spawn((Window::default(), PrimaryWindow))
-            .id();
         app.update();
-
         let world = app.world_mut();
-        let (camera, mut view, mut projection) = world
-            .query_filtered::<(Entity, &mut Camera, &mut Projection), With<Camera2d>>()
-            .single_mut(world)
+        let window = world
+            .query_filtered::<Entity, With<PrimaryWindow>>()
+            .single(world)
+            .expect("one window");
+        let camera = world
+            .query_filtered::<Entity, With<Camera2d>>()
+            .single(world)
             .expect("one camera");
-        projection.update(WINDOW_SIZE.x, WINDOW_SIZE.y);
-        view.computed.clip_from_view = projection.get_clip_from_view();
-        view.computed.target_info = Some(RenderTargetInfo {
-            physical_size: WINDOW_SIZE.as_uvec2(),
-            scale_factor: 1.0,
-        });
         Self {
             app,
             window,
@@ -119,8 +164,26 @@ impl Game {
                 Transform::default(),
             ))
             .id();
-        self.app.update();
+        self.update(3);
         unit
+    }
+
+    /// Returns the middle of the body of a unit in the world.
+    fn body(&self, unit: Entity) -> Vec2 {
+        let feet = self.app.world().get::<Transform>(unit).unwrap().translation;
+        feet.truncate() + Vec2::Y * 14.0
+    }
+
+    /// Moves the camera, so that a point of the world is at a position in the window.
+    fn show(&mut self, point: Vec2, position: Vec2) {
+        let offset = (position - WINDOW_SIZE * 0.5) * Vec2::new(1.0, -1.0);
+        let mut camera = self
+            .app
+            .world_mut()
+            .get_mut::<Transform>(self.camera)
+            .unwrap();
+        camera.translation = (point - offset).extend(camera.translation.z);
+        self.update(2);
     }
 
     fn is_selected(&self, unit: Entity) -> bool {
@@ -149,39 +212,44 @@ impl Game {
             .expect("the camera has a size")
     }
 
-    fn pointer(&self, position: Vec2) -> Pointer {
-        let window = WindowRef::Primary.normalize(Some(self.window)).unwrap();
-        Pointer::new(
-            PointerId::Mouse,
-            Location {
-                target: NormalizedRenderTarget::Window(window),
+    fn move_pointer(&mut self, position: Vec2) {
+        let window = self.window;
+        self.app
+            .world_mut()
+            .write_message(WindowEvent::CursorMoved(CursorMoved {
+                window,
                 position,
-            },
-        )
+                delta: None,
+            }));
+        self.update(1);
     }
 
-    /// Releases a button over an entity, as the picking of Bevy reports it.
-    fn release(&mut self, entity: Entity, button: PointerButton, position: Vec2) {
-        let event = PointerRelease {
-            entity,
-            pointer: self.pointer(position),
-            button,
-            hit: HitData::new(self.camera, 0.0, None, None),
-        };
-        self.app.world_mut().trigger(event);
-        self.app.world_mut().flush();
+    fn mouse_button(&mut self, button: MouseButton, state: ButtonState) {
+        let window = self.window;
+        self.app
+            .world_mut()
+            .write_message(WindowEvent::MouseButtonInput(MouseButtonInput {
+                button,
+                state,
+                window,
+            }));
+        self.update(1);
     }
 
-    /// Ends a drag that started over the window.
-    fn end_drag(&mut self, button: PointerButton, start: Vec2, end: Vec2) {
-        let event = PointerDragEnd {
-            entity: self.window,
-            pointer: self.pointer(end),
-            button,
-            distance: end - start,
-        };
-        self.app.world_mut().trigger(event);
-        self.app.world_mut().flush();
+    /// Presses and releases a button 100 ms later, while the pointer stands still.
+    fn click(&mut self, button: MouseButton, position: Vec2) {
+        self.move_pointer(position);
+        self.mouse_button(button, ButtonState::Pressed);
+        self.update(5);
+        self.mouse_button(button, ButtonState::Released);
+    }
+
+    fn drag(&mut self, button: MouseButton, start: Vec2, end: Vec2) {
+        self.move_pointer(start);
+        self.mouse_button(button, ButtonState::Pressed);
+        self.move_pointer(start.midpoint(end));
+        self.move_pointer(end);
+        self.mouse_button(button, ButtonState::Released);
     }
 }
 
@@ -224,6 +292,21 @@ fn test_the_wheel_zooms_and_keeps_the_follow() {
 }
 
 #[test]
+fn test_the_equal_key_zooms_in_and_the_minus_key_zooms_out() {
+    let mut game = Game::new();
+    let start = game.camera().scale.x;
+    for (key, zooms_in) in [(KeyCode::Equal, true), (KeyCode::Minus, false)] {
+        let before = game.camera().scale.x;
+        game.key(key, ButtonState::Pressed);
+        game.update(2);
+        game.key(key, ButtonState::Released);
+        game.update(1);
+        assert_eq!(game.camera().scale.x < before, zooms_in, "{key:?}");
+    }
+    assert!((game.camera().scale.x - start).abs() < 0.001);
+}
+
+#[test]
 fn test_q_and_e_do_not_turn_the_camera() {
     let mut game = Game::new();
     for key in [KeyCode::KeyQ, KeyCode::KeyE] {
@@ -236,23 +319,51 @@ fn test_q_and_e_do_not_turn_the_camera() {
 }
 
 #[test]
-fn test_only_a_middle_drag_stops_the_follow() {
-    let mut game = Game::new();
-    for (button, follows) in [
-        (PointerButton::Primary, true),
-        (PointerButton::Secondary, true),
-        (PointerButton::Middle, false),
+fn test_only_a_middle_drag_pans_and_stops_the_follow() {
+    let mut game = Game::with_pointer();
+    let start = WINDOW_SIZE * 0.5;
+    for (button, pans) in [
+        (MouseButton::Left, false),
+        (MouseButton::Right, false),
+        (MouseButton::Middle, true),
     ] {
-        let event = PointerDrag {
-            entity: game.window,
-            pointer: game.pointer(WINDOW_SIZE * 0.5),
-            button,
-            distance: Vec2::splat(10.0),
-            delta: Vec2::splat(10.0),
+        let camera = game.camera().translation;
+        game.drag(button, start, start + Vec2::new(100.0, 60.0));
+        let moved = game.camera().translation - camera;
+        let expected = if pans {
+            Vec2::new(-100.0, 60.0)
+        } else {
+            Vec2::ZERO
         };
-        game.app.world_mut().trigger(event);
-        assert_eq!(game.follows(), follows, "{button:?}");
+        assert!(
+            moved.truncate().distance(expected) < 0.1,
+            "{button:?} {moved}"
+        );
     }
+
+    game.app.world_mut().resource_mut::<CameraFollow>().0 = true;
+    game.drag(MouseButton::Left, start, start + Vec2::splat(10.0));
+    assert!(game.follows());
+    game.drag(MouseButton::Middle, start, start + Vec2::splat(10.0));
+    assert!(!game.follows());
+}
+
+#[test]
+fn test_a_middle_drag_keeps_its_speed_after_a_drag_of_two_buttons() {
+    let mut game = Game::with_pointer();
+    let start = WINDOW_SIZE * 0.5;
+    game.move_pointer(start);
+    game.mouse_button(MouseButton::Middle, ButtonState::Pressed);
+    game.move_pointer(start + Vec2::X * 10.0);
+    game.mouse_button(MouseButton::Right, ButtonState::Pressed);
+    game.move_pointer(start + Vec2::X * 11.0);
+    game.mouse_button(MouseButton::Right, ButtonState::Released);
+    game.mouse_button(MouseButton::Middle, ButtonState::Released);
+
+    let camera = game.camera().translation.x;
+    game.drag(MouseButton::Middle, start, start + Vec2::X * 100.0);
+    let moved = camera - game.camera().translation.x;
+    assert!((moved - 100.0).abs() < 0.1, "{moved}");
 }
 
 #[test]
@@ -277,41 +388,66 @@ fn test_c_puts_the_camera_on_the_explorer_and_follows_again() {
 
 #[test]
 fn test_a_click_selects_one_unit_and_a_click_on_no_unit_selects_none() {
-    let mut game = Game::new();
+    let mut game = Game::with_pointer();
     let (first, second) = (game.unit(PLAYER_TEAM, 5, 5), game.unit(PLAYER_TEAM, 8, 8));
     game.select(second);
+    game.show(game.body(first), WINDOW_SIZE * 0.5);
 
-    game.release(first, PointerButton::Primary, Vec2::ZERO);
+    game.click(MouseButton::Left, WINDOW_SIZE * 0.5);
     assert!(game.is_selected(first));
     assert!(!game.is_selected(second));
 
-    let window = game.window;
-    game.release(window, PointerButton::Primary, Vec2::ZERO);
+    game.click(MouseButton::Left, WINDOW_SIZE * 0.5 + Vec2::X * 60.0);
     assert!(!game.is_selected(first));
 }
 
 #[test]
+fn test_a_click_selects_a_unit_that_moves_away_before_the_release() {
+    let mut game = Game::with_pointer();
+    let unit = game.unit(PLAYER_TEAM, 5, 5);
+    {
+        let world = game.app.world_mut();
+        world.get_mut::<Unit>(unit).unwrap().speed = 6.0;
+        world.get_mut::<TargetDestination>(unit).unwrap().target = Some(Vec2::new(25.0, 5.0));
+    }
+    game.update(5);
+    game.show(game.body(unit), WINDOW_SIZE * 0.5);
+
+    let position = game.on_screen(game.body(unit));
+    game.click(MouseButton::Left, position);
+    assert!(
+        game.on_screen(game.body(unit)).distance(position) > 14.0,
+        "the unit has left the pointer"
+    );
+    assert!(game.is_selected(unit));
+}
+
+#[test]
+fn test_a_click_goes_through_the_text_status() {
+    let mut game = Game::with_pointer();
+    let unit = game.unit(PLAYER_TEAM, 5, 5);
+    let position = Vec2::new(60.0, 30.0);
+    game.show(game.body(unit), position);
+
+    game.click(MouseButton::Left, position);
+    assert!(game.is_selected(unit));
+}
+
+#[test]
 fn test_a_drag_selects_the_units_of_the_player_in_the_box() {
-    let mut game = Game::new();
+    let mut game = Game::with_pointer();
     let inside = game.unit(PLAYER_TEAM, 5, 5);
     let outside = game.unit(PLAYER_TEAM, 12, 12);
     let other_team = game.unit(PLAYER_TEAM + 1, 5, 6);
     game.select(outside);
-    game.app.update();
+    game.show(game.body(inside), WINDOW_SIZE * 0.5);
 
-    let center = game
-        .app
-        .world()
-        .get::<Transform>(inside)
-        .unwrap()
-        .translation
-        .truncate();
-    let corner = Vec2::new(40.0, -40.0);
-    let (start, end) = (
-        game.on_screen(center + corner),
-        game.on_screen(center - corner),
+    let corner = Vec2::new(50.0, 50.0);
+    game.drag(
+        MouseButton::Left,
+        WINDOW_SIZE * 0.5 - corner,
+        WINDOW_SIZE * 0.5 + corner,
     );
-    game.end_drag(PointerButton::Primary, start, end);
 
     assert!(game.is_selected(inside));
     assert!(!game.is_selected(outside));
@@ -319,15 +455,15 @@ fn test_a_drag_selects_the_units_of_the_player_in_the_box() {
 }
 
 #[test]
-fn test_a_short_drag_and_a_drag_of_another_button_keep_the_selection() {
-    let mut game = Game::new();
+fn test_a_short_drag_is_a_click_and_a_drag_of_another_button_keeps_the_selection() {
+    let mut game = Game::with_pointer();
     let unit = game.unit(PLAYER_TEAM, 5, 5);
-    game.select(unit);
+    let center = WINDOW_SIZE * 0.5;
+    game.show(game.body(unit), center);
 
-    let start = Vec2::new(10.0, 10.0);
-    game.end_drag(PointerButton::Primary, start, start + Vec2::new(2.0, 0.0));
+    game.drag(MouseButton::Left, center, center + Vec2::X * 2.0);
     assert!(game.is_selected(unit));
-    game.end_drag(PointerButton::Middle, start, start + Vec2::splat(50.0));
+    game.drag(MouseButton::Middle, center, center + Vec2::splat(50.0));
     assert!(game.is_selected(unit));
 }
 
@@ -371,7 +507,7 @@ fn test_only_a_selected_unit_of_the_player_gets_the_middle_of_the_tile() {
 
 #[test]
 fn test_a_right_click_sends_the_selected_units_to_the_tile() {
-    let mut game = Game::new();
+    let mut game = Game::with_pointer();
     // The whole map is finished, so the tiles keep their elevation.
     game.update(600);
     let (first, second) = (game.unit(PLAYER_TEAM, 5, 5), game.unit(PLAYER_TEAM, 8, 8));
@@ -390,15 +526,16 @@ fn test_a_right_click_sends_the_selected_units_to_the_tile() {
         64.0,
         32.0,
     );
-    let (position, window) = (game.on_screen(middle), game.window);
+    let position = Vec2::new(400.0, 300.0);
+    game.show(middle, position);
 
     // No unit is selected.
-    game.release(window, PointerButton::Primary, Vec2::ZERO);
-    game.release(window, PointerButton::Secondary, position);
+    game.click(MouseButton::Left, WINDOW_SIZE - 10.0);
+    game.click(MouseButton::Right, position);
     assert_eq!(game.target(first), None);
 
     game.select(first);
-    game.release(window, PointerButton::Secondary, position);
+    game.click(MouseButton::Right, position);
     assert_eq!(
         game.target(first),
         Some(Vec2::new(raised.x as f32 + 0.5, raised.y as f32 + 0.5))
@@ -408,8 +545,8 @@ fn test_a_right_click_sends_the_selected_units_to_the_tile() {
 
     // A click outside the map gives no order.
     let order = game.target(first);
-    let outside = game.on_screen(Vec2::new(0.0, -500.0));
-    game.release(window, PointerButton::Secondary, outside);
+    game.show(Vec2::new(0.0, -500.0), position);
+    game.click(MouseButton::Right, position);
     assert_eq!(game.target(first), order);
 }
 

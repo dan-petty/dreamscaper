@@ -20,7 +20,7 @@ Kind: behavior.
 - [x] 2.3 Run the headless mode with no GPU
   - Verification: `$ cargo run -- --headless --ticks 120` exits with status 0
 - [x] 2.4 Use each control in the window
-  - Verification: with real key and mouse events, a click selects one unit and shows its ring, a click on no unit clears the selection, a drag selects both units, a right click moves them, a middle-mouse drag and WASD pan, the wheel zooms, and `C` puts the camera on the Explorer
+  - Verification: with real key and mouse events, a click selects one unit and shows its ring, a click on no unit clears the selection, a drag selects both units, a right click moves them, a middle-mouse drag and WASD pan, the wheel, `=` and `-` zoom, and `C` puts the camera on the Explorer
 
 ## 3. Documents
 
