@@ -21,6 +21,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
 
+# The Linux jobs run in the image of ci/Dockerfile, which holds the Linux libraries of Bevy and the
+# Rust toolchain. ci-image.yml publishes it, and Renovate updates its digest in each job.
 jobs:
   # Shared path filter of dan-petty/github-workflows: skips Rust jobs when a change touches no Rust,
   # asset, or CI workflow files. Schedule and workflow_dispatch runs evaluate every filter as true.
@@ -52,21 +54,16 @@ jobs:
     timeout-minutes: 25
     permissions:
       contents: read
+      packages: read # Pull the CI image.
+    container:
+      image: ghcr.io/dan-petty/dreamscaper-ci:stable@sha256:65b44afa767d8f87afe04348c4cd66c8e54caeac52631f64da1f0e872ebd1aad
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Install System Dependencies (Linux)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            pkg-config libx11-dev libasound2-dev libudev-dev \
-            libxkbcommon-x11-0 libvulkan-dev libwayland-dev libxkbcommon-dev
-      - name: Install Rust Toolchain
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
-        with:
-          toolchain: stable
-          components: clippy, rustfmt
       - name: Rust Cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
@@ -90,15 +87,16 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      packages: read # Pull the CI image.
+    container:
+      image: ghcr.io/dan-petty/dreamscaper-ci:stable@sha256:65b44afa767d8f87afe04348c4cd66c8e54caeac52631f64da1f0e872ebd1aad
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Install Rust Toolchain
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
-        with:
-          toolchain: stable
-          targets: wasm32-unknown-unknown
       - name: Rust Cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
@@ -109,8 +107,37 @@ jobs:
         if: github.event_name != 'pull_request'
         run: cargo build --release --target wasm32-unknown-unknown --features wasm
 
-  # Cross-platform desktop tests (dev profile) and release builds run on main pushes, weekly
-  # schedule, and manual dispatch rather than blocking pull requests.
+  # The desktop release builds, and the tests of Windows and macOS (dev profile), run on main pushes,
+  # weekly schedule, and manual dispatch rather than blocking pull requests. The job check runs the
+  # tests on Linux.
+  build-linux:
+    needs: changes
+    if: >-
+      !cancelled()
+      && github.event_name != 'pull_request'
+      && fromJSON(needs.changes.outputs.changes).rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: read # Pull the CI image.
+    container:
+      image: ghcr.io/dan-petty/dreamscaper-ci:stable@sha256:65b44afa767d8f87afe04348c4cd66c8e54caeac52631f64da1f0e872ebd1aad
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: x86_64-unknown-linux-gnu
+      - name: Build Release
+        run: cargo build --release --target x86_64-unknown-linux-gnu
+
+  # A job container needs a Linux runner, so these legs use the Rust of the runner image.
   build-desktop:
     name: Desktop Matrix (${{ matrix.os }})
     needs: changes
@@ -123,38 +150,27 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
           - os: windows-latest
             target: x86_64-pc-windows-msvc
           - os: macos-latest
             target: aarch64-apple-darwin
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
+    env:
+      # Overrides rust-toolchain.toml. Its wasm32 target is not in the runner image, so rustup would
+      # update the toolchain to install it.
+      RUSTUP_TOOLCHAIN: stable
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Install System Dependencies (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            pkg-config libx11-dev libasound2-dev libudev-dev \
-            libxkbcommon-x11-0 libvulkan-dev libwayland-dev libxkbcommon-dev
-      - name: Install Rust Toolchain
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
-        with:
-          toolchain: stable
-          targets: ${{ matrix.target }}
       - name: Rust Cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ matrix.target }}-v2
       - name: Run Tests
-        if: runner.os != 'Linux'
         run: cargo test --target ${{ matrix.target }} --verbose
       - name: Build Release
         run: cargo build --release --target ${{ matrix.target }}
@@ -173,12 +189,12 @@ jobs:
   ci-gate:
     name: CI gate
     if: always()
-    needs: [changes, check, build-desktop, build-wasm, workflows]
+    needs: [changes, check, build-linux, build-desktop, build-wasm, workflows]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
       - uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # v1.3.0
         with:
-          allowed-skips: check, build-desktop, build-wasm
+          allowed-skips: check, build-linux, build-desktop, build-wasm
           jobs: ${{ toJSON(needs) }}
