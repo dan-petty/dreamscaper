@@ -10,7 +10,7 @@
 
 `dreamscaper` takes its ideas from classic isometric RTS games such as *Age of Empires* and *Command & Conquer*. The goal is a living map: the ground changes with the time of day, and large groups of units find their own way across it.
 
-The world simulation runs today. Terrain forms outward from an Explorer, a day clock advances, and each tile changes its moisture and temperature. Units move to their targets and keep apart. You can run it headless, or in a window that shows a live text status. Drawn tiles and units, and player controls come next.
+The world simulation runs today. Terrain forms outward from an Explorer, a day clock advances, and each tile changes its moisture and temperature. Units move to their targets and keep apart. You can run it headless, or in a window that draws the map, the units and a live text status. Player controls come next.
 
 ---
 
@@ -21,6 +21,7 @@ The world simulation runs today. Terrain forms outward from an Explorer, a day c
 - **Reactive tiles**: Tiles collect moisture and cool down at night. They dry and warm up by day.
 - **Unit movement**: Units steer to their targets, each at its own speed, and keep a distance from each other. The Explorer patrols the map in a widening circle.
 - **Isometric 2:1 projection**: Functions convert grid positions to screen positions and back. Each entity gets a screen position and a draw depth, and the camera follows the Explorer.
+- **Drawn map**: The window draws each tile as a diamond in the color of its type, and trees, stones, flora and units as simple shapes on top. The tiles darken at night and brighten toward noon.
 - **Text status**: The window shows the time of day, the position of the Explorer and the progress of the terrain.
 - **Headless mode**: The same simulation runs without a window, for example on a server or in a script.
 - **Desktop and browser builds**: CI builds Linux, Windows, macOS and WebAssembly from one codebase. The browser build uses WebGL2.
@@ -30,7 +31,6 @@ The world simulation runs today. Terrain forms outward from an Explorer, a day c
 
 ## 🗺️ Planned
 
-- [ ] Drawn tiles, units and landscape features, with a day/night tint on the tiles ([#11](https://github.com/dan-petty/dreamscaper/issues/11)).
 - [ ] Camera, selection and order controls ([#12](https://github.com/dan-petty/dreamscaper/issues/12)).
 - [ ] Unit steering on the GPU. A draft WGSL compute shader is in `assets/shaders/ai_compute.wgsl`, and no code loads it yet.
 - [ ] Multi-tile structure placement and building construction queues.
@@ -78,7 +78,7 @@ The codebase separates reusable engine code (`dreamscaper::engine`) from game lo
 
 | Module | Location | Responsibility |
 |---|---|---|
-| **Renderer** | `src/engine/renderer/` | 2:1 isometric projection math, screen position and draw depth of each entity, and a camera that follows the Explorer |
+| **Renderer** | `src/engine/renderer/` | 2:1 isometric projection math, screen position and draw depth of each entity, a camera that follows the Explorer, and the meshes, colors and day/night tint of the window |
 | **AI** | `src/engine/ai/` | CPU steering that moves each unit to its target and keeps units apart |
 | **Resources** | `src/engine/resources/` | Day clock (`GameTimeOfDay`), environment settings, and the embedded `terrain_config.json` parameters |
 | **Core ECS** | `src/engine/ecs/` | Spatial coordinates (`ContinuousPosition`, `GridPosition`, `IsometricCoordinates`), `Unit`, and `DynamicTile` components |
@@ -96,8 +96,7 @@ The codebase separates reusable engine code (`dreamscaper::engine`) from game lo
 │   ├── data/
 │   │   └── terrain_config.json      # Terrain generation parameters, embedded at compile time
 │   └── shaders/
-│       ├── ai_compute.wgsl          # Draft of unit steering in WGSL, not loaded yet
-│       └── tile_dynamic.wgsl        # Draft of the tile tint in WGSL, not loaded yet
+│       └── ai_compute.wgsl          # Draft of unit steering in WGSL, not loaded yet
 ├── docs/
 │   ├── api.md                       # Public plugins, resources and coordinate functions
 │   ├── architecture.md              # Subsystems, build targets and planned systems
@@ -110,7 +109,7 @@ The codebase separates reusable engine code (`dreamscaper::engine`) from game lo
 │   ├── engine/                      # Core reusable engine plugins
 │   │   ├── ai/                      # Unit steering
 │   │   ├── ecs/                     # Common components & coordinate definitions
-│   │   ├── renderer/                # Isometric camera & projection math
+│   │   ├── renderer/                # Isometric camera, projection math & visuals
 │   │   ├── resources/               # Day clock, environment & terrain config
 │   │   └── engine_plugin.rs         # Root EnginePlugin aggregating engine subsystems
 │   ├── game/                        # RTS title logic (map, units, HUD)
@@ -119,7 +118,8 @@ The codebase separates reusable engine code (`dreamscaper::engine`) from game lo
 ├── tests/
 │   ├── cli_tests.rs                 # Integration test of a bounded headless run of the binary
 │   ├── engine_tests.rs              # Unit tests for isometric math and the day clock
-│   └── integration_tests.rs         # Integration tests of the app: plugins, terrain wave, unit movement
+│   ├── integration_tests.rs         # Integration tests of the app: plugins, terrain wave, unit movement
+│   └── visuals_tests.rs             # Integration tests of the drawn map: colors, tint, draw order
 ├── .cargo/
 │   └── config.toml                  # Target overrides and wasm-server-runner configuration
 ├── .devcontainer/

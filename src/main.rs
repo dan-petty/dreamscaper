@@ -3,6 +3,7 @@
 use bevy::app::{AppExit, ScheduleRunnerPlugin};
 use bevy::prelude::*;
 use clap::Parser;
+use dreamscaper::engine::renderer::VisualsPlugin;
 use dreamscaper::engine::EnginePlugin;
 use dreamscaper::game::GamePlugin;
 use std::time::Duration;
@@ -90,7 +91,7 @@ fn main() {
                     })
                     .set(ImagePlugin::default_nearest()),
             )
-            .add_plugins((EnginePlugin, GamePlugin))
+            .add_plugins((EnginePlugin, GamePlugin, VisualsPlugin))
             .insert_resource(ClearColor(Color::srgb(0.08, 0.09, 0.11)))
             .run();
     }

@@ -28,6 +28,7 @@ Holds the code that another isometric game can use again. It does not import the
   - 2:1 projection math from grid positions to isometric screen positions and back.
   - A system that writes the screen position and the draw depth of each entity to its `Transform`.
   - A 2D camera that follows the Explorer.
+  - `VisualsPlugin`, which gives tiles, units and landscape features their meshes and colors, and tints the tiles with the ambient light. Only the window adds it.
 - **AI (`engine::ai`)**:
   - A CPU system that moves each unit to its target at its own speed, in parts of a tile, and keeps units apart.
 - **Resources (`engine::resources`)**:
@@ -46,16 +47,16 @@ Holds the rules and the content of the game.
 - **Unit System (`game::unit`)**:
   - Spawns the Explorer and a Scout.
   - Gives the Explorer its next patrol target when it has none.
+  - Gives each unit the elevation of the tile in its cell.
 - **UI System (`game::ui`)**:
   - A text status with the time of day, the position of the Explorer and the terrain progress.
 
 ## Build Targets
-- **Desktop (Linux, macOS, Windows)**: CI builds each target. Bevy selects Vulkan, Metal or DirectX 12. The window shows the text status.
+- **Desktop (Linux, macOS, Windows)**: CI builds each target. Bevy selects Vulkan, Metal or DirectX 12. The window shows the map, the units and the text status.
 - **WebAssembly (`wasm32-unknown-unknown`)**: CI builds the browser target with the `wasm` feature, which selects WebGL2.
 - **Headless**: `--headless` runs the simulation without a window.
 
 ## Planned Systems
-- **Renderer**: drawn tiles, units and landscape features, and a day/night tint. A draft tile shader is in `assets/shaders/tile_dynamic.wgsl`.
 - **AI**: flocking, obstacle avoidance and flow fields, with steering in a GPU compute shader. A draft is in `assets/shaders/ai_compute.wgsl`.
 - **Resources**: seasons and weather.
 - **Units**: worker and combat units, and orders to move, gather, patrol and attack.

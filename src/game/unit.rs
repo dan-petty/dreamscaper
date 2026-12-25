@@ -2,10 +2,13 @@
 
 use crate::engine::ai::dispatch_ai_compute;
 use crate::engine::ecs::components::{
-    ContinuousPosition, Explorer, GridPosition, IsometricCoordinates, Selectable,
+    ContinuousPosition, DynamicTile, Explorer, GridPosition, IsometricCoordinates, Selectable,
     TargetDestination, Unit, Velocity,
 };
+use crate::engine::renderer::update_isometric_transforms;
 use crate::engine::resources::{evaluate_terrain_sample, TerrainConfig};
+use crate::game::map::progressive_terrain_genesis_system;
+use bevy::platform::collections::HashMap;
 use bevy::prelude::*;
 
 pub struct UnitPlugin;
@@ -17,6 +20,10 @@ impl Plugin for UnitPlugin {
             (
                 unit_order_system,
                 explorer_patrol_system.before(dispatch_ai_compute),
+                follow_ground_elevation
+                    .after(dispatch_ai_compute)
+                    .after(progressive_terrain_genesis_system)
+                    .before(update_isometric_transforms),
             ),
         );
     }
@@ -106,6 +113,23 @@ fn explorer_patrol_system(
             let target_x = center_x + angle.cos() * radius;
             let target_y = center_y + angle.sin() * radius;
             dest.target = Some(Vec2::new(target_x, target_y));
+        }
+    }
+}
+
+/// Gives each unit the elevation of the tile in its cell. A unit outside the map keeps its elevation.
+fn follow_ground_elevation(
+    tiles: Query<&GridPosition, With<DynamicTile>>,
+    mut units: Query<&mut GridPosition, (With<Unit>, Without<DynamicTile>)>,
+) {
+    let ground: HashMap<(i32, i32), i32> = tiles
+        .iter()
+        .map(|tile| ((tile.x, tile.y), tile.elevation))
+        .collect();
+    for mut cell in &mut units {
+        if let Some(&elevation) = ground.get(&(cell.x, cell.y)) {
+            let on_ground = GridPosition::new(cell.x, cell.y, elevation);
+            cell.set_if_neq(on_ground);
         }
     }
 }
