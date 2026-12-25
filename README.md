@@ -129,7 +129,10 @@ The codebase separates reusable engine code (`dreamscaper::engine`) from game lo
 ├── .devcontainer/
 │   └── devcontainer.json            # VS Code Dev Container with graphics/audio toolchains
 ├── .github/workflows/
+│   ├── ci-image.yml                 # Builds and publishes the image of the Linux CI jobs
 │   └── ci.yml                       # Matrix CI (Linux, Windows, macOS, WebAssembly)
+├── ci/
+│   └── Dockerfile                   # Image of the Linux CI jobs: Bevy libraries and Rust toolchain
 ├── Cargo.toml                       # Package manifest, dependencies, and profiles
 ├── LICENSE                          # MIT License
 └── README.md
@@ -256,6 +259,15 @@ cargo fmt --all -- --check
 # Run static analysis and clippy lints
 cargo clippy --all-targets --all-features -- -D warnings
 ```
+
+### CI Image
+
+The Linux jobs of [`ci.yml`](.github/workflows/ci.yml) install nothing. They run in the image `ghcr.io/dan-petty/dreamscaper-ci`, which holds the Linux packages of Bevy and the stable Rust toolchain. To change what it holds:
+
+1. Edit [`ci/Dockerfile`](ci/Dockerfile) and push your branch. [`ci-image.yml`](.github/workflows/ci-image.yml) builds the image, tests it and shows its digest in the run summary.
+2. Set that digest in each `container.image` of `ci.yml` and push again.
+
+On `main`, and each Sunday, `ci-image.yml` moves the tag `stable` to a new image. Renovate then updates the digest in `ci.yml`, so a new Rust release reaches CI in its own pull request.
 
 ---
 
