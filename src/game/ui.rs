@@ -80,7 +80,7 @@ fn update_hud_text(
 
     for mut text in text_query.iter_mut() {
         text.0 = format!(
-            "Dreamscaper RTS — Genesis Explorer\nTheme: {:?} | Time: {:.1}s ({})\nExplorer: {} | Crystallized: {}/{} ({:.1}%)\nForming: {} | Landscape Features: {}",
+            "Dreamscaper RTS - Genesis Explorer\nTheme: {:?} | Time: {:.1}s ({})\nExplorer: {} | Crystallized: {}/{} ({:.1}%)\nForming: {} | Landscape Features: {}",
             config.theme,
             time_of_day.current_time,
             is_day,

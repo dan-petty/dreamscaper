@@ -508,3 +508,28 @@ fn test_separation_64() {
     let (closest, _) = send_64_units(0.0);
     assert!(closest < 0.05, "Closest without separation: {closest}");
 }
+
+#[test]
+fn test_text_status_uses_ascii_characters() {
+    let mut app = game_app();
+    // Startup spawns the text status, and Update refreshes its text.
+    run_updates(&mut app, 2);
+
+    let mut query = app.world_mut().query::<&Text>();
+    let texts: Vec<String> = query.iter(app.world()).map(|text| text.0.clone()).collect();
+    assert_eq!(texts.len(), 1, "Expected one text status, found: {texts:?}");
+    let status = &texts[0];
+
+    let non_ascii: Vec<char> = status
+        .chars()
+        .filter(|c| !(*c == '\n' || c.is_ascii()))
+        .collect();
+    assert!(
+        non_ascii.is_empty(),
+        "Text status has non-ASCII characters {non_ascii:?}: {status:?}"
+    );
+    assert!(
+        status.starts_with("Dreamscaper RTS - Genesis Explorer"),
+        "Unexpected title: {status:?}"
+    );
+}
