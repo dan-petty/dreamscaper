@@ -7,6 +7,6 @@
 
 ## Rejected alternatives
 
-- **Build the mobile targets.** This needs a `cdylib` library, a `#[bevy_main]` entry, the Android SDK and NDK, a Gradle project, an Xcode project and two CI jobs. The game draws no tile and no unit yet (#11), so a mobile app has nothing to show.
+- **Build the mobile targets.** This needs a `cdylib` library, a `#[bevy_main]` entry, the Android SDK and NDK, a Gradle project, an Xcode project and two CI jobs.
 - **Keep the two features as reserved names.** The feature `ios` changes nothing, and no build uses `android`. A mobile app needs a new layout, which can add the feature that it uses.
 - **Refuse the names `android` and `ios` with a message in `scripts/build.sh`.** Cargo already gives an error, and the extra branch would keep the two names in the script.
