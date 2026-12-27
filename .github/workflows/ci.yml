@@ -56,7 +56,7 @@ jobs:
       contents: read
       packages: read # Pull the CI image.
     container:
-      image: ghcr.io/dan-petty/dreamscaper-ci:stable@sha256:4ec7770f14402140016d96f59b7b1084f64cd32b3c92d0a4b3c4f5c387302807
+      image: ghcr.io/dan-petty/dreamscaper-ci:stable@sha256:b4a1c8cda2524131d572ccae7aa2eac26bdaa829f408abfab323e1600d74f50b
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
@@ -89,7 +89,7 @@ jobs:
       contents: read
       packages: read # Pull the CI image.
     container:
-      image: ghcr.io/dan-petty/dreamscaper-ci:stable@sha256:4ec7770f14402140016d96f59b7b1084f64cd32b3c92d0a4b3c4f5c387302807
+      image: ghcr.io/dan-petty/dreamscaper-ci:stable@sha256:b4a1c8cda2524131d572ccae7aa2eac26bdaa829f408abfab323e1600d74f50b
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
@@ -122,7 +122,7 @@ jobs:
       contents: read
       packages: read # Pull the CI image.
     container:
-      image: ghcr.io/dan-petty/dreamscaper-ci:stable@sha256:4ec7770f14402140016d96f59b7b1084f64cd32b3c92d0a4b3c4f5c387302807
+      image: ghcr.io/dan-petty/dreamscaper-ci:stable@sha256:b4a1c8cda2524131d572ccae7aa2eac26bdaa829f408abfab323e1600d74f50b
       credentials:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
