@@ -185,7 +185,8 @@ jobs:
       contents: read # Check out the repository.
 
   # The one check that reports the result of each job above, also when a job fails or skips.
-  # The answer required_checks of .copier-answers.yml names it.
+  # The ruleset main requires it: the OpenTofu root tf/github/dan-petty of dan-petty/homelab holds
+  # this ruleset.
   ci-gate:
     name: CI gate
     if: always()
