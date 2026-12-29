@@ -1,7 +1,7 @@
 # The image of the Linux jobs of .github/workflows/ci.yml: the Linux libraries that Bevy needs and
 # the toolchain that rust-toolchain.toml selects. .github/workflows/ci-image.yml builds it and
 # pushes it to ghcr.io/dan-petty/dreamscaper-ci.
-FROM rust:1.100.1-slim-trixie@sha256:ad7ede69a91f2774ba938f9beeb7971568f056854f269b7be7b27cfb4d72062e
+FROM rust:1.101.0-slim-trixie@sha256:a0a889b16d00a64526373e9066a2b276b9ed8d4ca2c9e0c9607dbfeaab4db411
 
 LABEL org.opencontainers.image.source=https://github.com/dan-petty/dreamscaper
 
