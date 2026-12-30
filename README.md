@@ -14,7 +14,7 @@ The world simulation runs today. Terrain forms outward from an Explorer, a day c
 
 ---
 
-## 🌟 What Runs Today
+## What Runs Today
 
 - **Terrain generation**: A 32 x 32 map gets its elevation, water, sand, meadow, forest and stone from one JSON file. The terrain forms in a wave that starts at the Explorer, and trees, stones and flora are placed on finished tiles.
 - **Day clock**: A configurable clock gives the height of the sun and tells day from night.
@@ -30,7 +30,7 @@ The world simulation runs today. Terrain forms outward from an Explorer, a day c
 
 ---
 
-## 🗺️ Planned
+## Planned
 
 - [ ] Gather orders, a drawn selection box, and a turn of the view with Q and E.
 - [ ] Unit steering on the GPU. A draft WGSL compute shader is in `assets/shaders/ai_compute.wgsl`, and no code loads it yet.
@@ -54,27 +54,9 @@ The full vision is in [docs/design.md](docs/design.md).
 
 ---
 
-## 🏛️ Engine Architecture
+## Engine Architecture
 
-The codebase separates reusable engine code (`dreamscaper::engine`) from game logic (`dreamscaper::game`):
-
-```
-                                  +--------------------+
-                                  |    src/main.rs     |
-                                  +---------+----------+
-                                            |
-                   +------------------------+-----------------------+
-                   |                                                |
-        +----------v-----------+                         +----------v----------+
-        | dreamscaper::engine  |                         |  dreamscaper::game  |
-        +----------+-----------+                         +----------+----------+
-                   |                                                |
- +--------+--------+--------+--------+                    +---------+---------+
- |        |                 |        |                    |         |         |
-+v---+ +--v---+          +--v---+ +--v---+             +--v---+  +--v---+  +--v--+
-|Rend| |  AI  |          | Res  | | ECS  |             | Map  |  | Unit |  | UI  |
-+----+ +------+          +------+ +------+             +------+  +------+  +-----+
-```
+The codebase separates reusable engine code (`dreamscaper::engine`) from game logic (`dreamscaper::game`). `src/main.rs` starts the plugins of the two layers.
 
 ### Module Responsibilities
 
@@ -91,7 +73,7 @@ The codebase separates reusable engine code (`dreamscaper::engine`) from game lo
 
 ---
 
-## 📁 Repository Layout
+## Repository Layout
 
 ```
 .
@@ -140,7 +122,7 @@ The codebase separates reusable engine code (`dreamscaper::engine`) from game lo
 
 ---
 
-## ⚙️ Cargo Features
+## Cargo Features
 
 `dreamscaper` has these feature flags:
 
@@ -152,7 +134,7 @@ The codebase separates reusable engine code (`dreamscaper::engine`) from game lo
 
 ---
 
-## 🛠️ Getting Started & Building
+## Getting Started & Building
 
 ### 1. Prerequisites
 
@@ -243,7 +225,7 @@ cargo run -- --headless --ticks 120  # Exit with status 0 after 120 updates
 
 ---
 
-## 🧪 Testing & Code Quality
+## Testing & Code Quality
 
 Execute the automated test suite:
 
@@ -269,7 +251,7 @@ On `main`, and each Sunday, `ci-image.yml` moves the tag `stable` to a new image
 
 ---
 
-## 🐳 Dev Container Support
+## Dev Container Support
 
 This repository includes a fully configured [VS Code Dev Container](.devcontainer/devcontainer.json) based on Debian Bookworm with:
 - Pre-installed Rust stable and `wasm32-unknown-unknown` target.
@@ -278,6 +260,6 @@ This repository includes a fully configured [VS Code Dev Container](.devcontaine
 
 ---
 
-## 📄 License
+## License
 
 This project is licensed under the [MIT License](LICENSE).

@@ -2,24 +2,6 @@
 
 `dreamscaper` is an early prototype of an isometric real-time strategy (RTS) game in Rust with the [Bevy](https://bevyengine.org/) engine. The first sections describe what exists. [Planned Systems](#planned-systems) lists what comes next.
 
-```
-                                    +--------------------+
-                                    |    src/main.rs     |
-                                    +---------+----------+
-                                              |
-                     +------------------------+-----------------------+
-                     |                                                |
-          +----------v-----------+                         +----------v----------+
-          | dreamscaper::engine  |                         |  dreamscaper::game  |
-          +----------+-----------+                         +----------+----------+
-                     |                                                |
-   +--------+--------+--------+--------+                    +---------+---------+
-   |        |                 |        |                    |         |         |
-+--v--+  +--v---+          +--v---+ +--v---+             +--v---+  +--v---+  +--v--+
-|Renderer| | AI |          | Res  | | ECS  |             | Map  |  | Unit |  | UI  |
-+-----+  +------+          +------+ +------+             +------+  +------+  +-----+
-```
-
 ## Layer Responsibilities
 
 ### 1. Engine Layer (`dreamscaper::engine`)
