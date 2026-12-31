@@ -7,6 +7,13 @@
     "ghcr.io/devcontainers/features/desktop-lite:1.2.11": {}
   },
   "forwardPorts": [6080],
+  // `cargo install` puts commands in this folder, and scripts/run.sh looks for one of them.
+  "remoteEnv": {
+    "PATH": "/home/vscode/.cargo/bin:${containerEnv:PATH}"
+  },
+  // LLDB needs these to turn off address randomization and to attach to a process.
+  "capAdd": ["SYS_PTRACE"],
+  "securityOpt": ["seccomp=unconfined"],
   // Optional: For native host GUI window & GPU passthrough on Windows (WSL2/WSLg) or Linux,
   // uncomment the runArgs and containerEnv blocks below:
   // "runArgs": [
@@ -33,7 +40,10 @@
         "rust-analyzer.checkOnSave.command": "clippy",
         "editor.formatOnSave": true,
         "editor.tabSize": 4,
-        "editor.insertSpaces": true
+        "editor.insertSpaces": true,
+        "files.watcherExclude": {
+          "**/target/**": true
+        }
       }
     }
   },

@@ -6,7 +6,7 @@ Kind: configuration. Changes: `.devcontainer/Dockerfile`, `.devcontainer/devcont
 `.devcontainer/devcontainer-lock.json`, `README.md`.
 
 - [x] 1.1 Write the `Dockerfile` and use it in `devcontainer.json`.
-  - Verification: `$ hadolint .devcontainer/Dockerfile`
+  - Verification: `$ devcontainer build --workspace-folder .`
 - [x] 1.2 Remove the Feature `github-cli` from the lock file.
   - Verification: `$ devcontainer upgrade --workspace-folder . --dry-run`
 - [x] 1.3 Name the image in the README.
