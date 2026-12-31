@@ -109,6 +109,7 @@ The codebase separates reusable engine code (`dreamscaper::engine`) from game lo
 ├── .cargo/
 │   └── config.toml                  # Target overrides and wasm-server-runner configuration
 ├── .devcontainer/
+│   ├── Dockerfile                   # Rust image of dan-petty/devtools with the libraries of Bevy
 │   └── devcontainer.json            # VS Code Dev Container with graphics/audio toolchains
 ├── .github/workflows/
 │   ├── ci-image.yml                 # Builds and publishes the image of the Linux CI jobs
@@ -253,7 +254,7 @@ On `main`, and each Sunday, `ci-image.yml` moves the tag `stable` to a new image
 
 ## Dev Container Support
 
-This repository includes a fully configured [VS Code Dev Container](.devcontainer/devcontainer.json) based on Debian Bookworm with:
+This repository includes a fully configured [VS Code Dev Container](.devcontainer/devcontainer.json). Its [`Dockerfile`](.devcontainer/Dockerfile) adds the libraries of Bevy to the Rust image of [dan-petty/devtools](https://github.com/dan-petty/devtools), which is on Debian sid. The container has:
 - Pre-installed Rust stable and `wasm32-unknown-unknown` target.
 - Pre-installed Linux audio (`ALSA`), `udev`, and `Vulkan` libraries.
 - Pre-configured `rust-analyzer` and `lldb` debugging extensions.
