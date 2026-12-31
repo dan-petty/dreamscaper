@@ -1,7 +1,7 @@
 # The image of the dev container: the Rust image of dan-petty/devtools, with the Linux libraries that Bevy
 # needs, the software renderer and virtual display for a run with no GPU, and the linker that
 # .cargo/config.toml selects for arm64.
-FROM ghcr.io/dan-petty/devtools/rust:1.25.4@sha256:78a9bb2096b390049a6294e44300def16ca7f80cd5a6492dd13113dbd69c99ac
+FROM ghcr.io/dan-petty/devtools/rust:1.26.0@sha256:683162834bc3748fca66369e2387dad4a040e1ee10b399738d03523b2013c474
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
